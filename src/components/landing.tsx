@@ -54,9 +54,9 @@ const FEATURES = [
   },
   {
     icon: CalendarClock,
-    title: "Find an open time",
+    title: "Find a time or join the waitlist",
     description:
-      "Choose a free 30-minute slot. If someone takes it, pick a nearby time. Coming soon — join the waitlist for your preferred slot.",
+      "Choose a free 30-minute slot. If someone takes it, pick a nearby time or join the waitlist and check My appointments for openings.",
   },
   {
     icon: Users,
