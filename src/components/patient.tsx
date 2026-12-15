@@ -1,0 +1,387 @@
+"use client";
+import { useRef, useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AudioLines,
+  CalendarPlus,
+  CalendarClock,
+  CalendarX2,
+  ArrowUpRight,
+  Phone,
+  LoaderCircle,
+} from "lucide-react";
+import {
+  confirmPending,
+  declinePending,
+  getChatHistory,
+  streamChat,
+} from "@/lib/clinic-api";
+import type { ChatMessage, ConfirmationCard } from "@/shared/schemas/clinic";
+import { Composer } from "./composer";
+import { Visits } from "./visits";
+import { Proposal } from "./proposal";
+import { Loading, Retry } from "./clinic";
+
+function line(
+  text: string,
+  role: ChatMessage["role"] = "assistant",
+): ChatMessage {
+  return {
+    id: crypto.randomUUID(),
+    text,
+    role,
+    createdAt: new Date().toISOString(),
+  };
+}
+const prompts = [
+  {
+    icon: CalendarPlus,
+    label: "Book a visit",
+    text: "Book me with the dentist on Wednesday at 4",
+  },
+  {
+    icon: CalendarClock,
+    label: "Reschedule",
+    text: "Move my appointment to Friday, same time",
+  },
+  { icon: CalendarX2, label: "Cancel a visit", text: "Cancel my appointment" },
+];
+export function Patient({ name }: { name: string }) {
+  const [tab, setTab] = useState(false);
+  const [draft, edit] = useState("");
+  const [progress, setProgress] = useState("");
+  const [uncertain, setUncertain] = useState(false);
+  const [updated, setUpdated] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [jump, setJump] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const client = useQueryClient();
+  const history = useQuery({
+    queryKey: ["conversation"],
+    queryFn: getChatHistory,
+    staleTime: Infinity,
+  });
+  const messages = history.data ?? [];
+  const busy = !!progress;
+  const last = messages.at(-1);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(timer);
+  }, [busy]);
+  useEffect(() => {
+    const node = panel.current;
+    if (node && follow.current) node.scrollTop = node.scrollHeight;
+    else if (node && !tab && last) requestAnimationFrame(() => setJump(true));
+  }, [last, progress, tab]);
+  function append(message: ChatMessage) {
+    client.setQueryData<ChatMessage[]>(["conversation"], (old = []) => [
+      ...old,
+      message,
+    ]);
+  }
+  function fill(text: string) {
+    setTab(false);
+    edit(text);
+    requestAnimationFrame(() => document.getElementById("message")?.focus());
+  }
+  async function check() {
+    setProgress("Checking your appointments…");
+    const [h, v] = await Promise.all([
+      history.refetch(),
+      client
+        .refetchQueries({ queryKey: ["visits"] }, { throwOnError: true })
+        .then(
+          () => true,
+          () => false,
+        ),
+    ]);
+    setUncertain(h.isError || !v);
+    setProgress("");
+    setSlow(false);
+  }
+  async function request(text: string, card?: ConfirmationCard, yes = false) {
+    if (busy || uncertain) return;
+    follow.current = true;
+    setJump(false);
+    setProgress(
+      card
+        ? yes
+          ? "Saving your change…"
+          : "Keeping your appointments unchanged…"
+        : "Reading your message…",
+    );
+    try {
+      if (card) {
+        const result = await (yes
+          ? confirmPending(card.pendingId)
+          : declinePending(card.pendingId));
+        client.setQueryData<ChatMessage[]>(["conversation"], (old = []) =>
+          old.map((m) =>
+            m.card?.pendingId === card.pendingId
+              ? {
+                  ...m,
+                  card: {
+                    ...m.card,
+                    state:
+                      result.status === "DONE"
+                        ? "CONFIRMED"
+                        : result.status === "DECLINED"
+                          ? "DECLINED"
+                          : "FAILED",
+                  },
+                }
+              : m,
+          ),
+        );
+        append({
+          ...line(result.message),
+          options: result.status === "REJECTED" ? result.options : undefined,
+        });
+        if (result.status === "DONE") setUpdated(true);
+      } else {
+        append(line(text, "user"));
+        await streamChat(
+          text,
+          (event) => {
+            if (event.type === "status") setProgress(event.text);
+            else if (event.type === "message") {
+              append(event.message);
+            } else {
+              append({ ...line(event.text), kind: "ERROR" });
+              if (last?.card?.state === "PENDING") setUncertain(true);
+            }
+          },
+          AbortSignal.timeout(45000),
+        );
+      }
+      await client.invalidateQueries({ queryKey: ["visits"] });
+    } catch {
+      setUncertain(true);
+    } finally {
+      setProgress("");
+      setSlow(false);
+    }
+  }
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
+      <div className="flex gap-2 lg:hidden">
+        {["Chat", "My appointments"].map((t, i) => (
+          <button
+            key={t}
+            className="action aria-pressed:bg-primary flex-1 aria-pressed:text-white"
+            aria-pressed={tab === !!i}
+            onClick={() => {
+              setTab(!!i);
+              setUpdated(false);
+            }}
+          >
+            {t}
+            {!!i && updated ? " · Updated" : ""}
+          </button>
+        ))}
+      </div>
+      <section
+        className={
+          "surface relative min-h-0 flex-1 flex-col lg:flex " +
+          (tab ? "hidden" : "flex")
+        }
+      >
+        <header className="lineup border-b px-4 py-3 sm:px-6 sm:py-5">
+          <span className="tag size-10 justify-center">
+            <AudioLines size={21} />
+          </span>
+          <div>
+            <h1 className="heading">Booking assistant</h1>
+            <p className="hint text-xs">ShifaCare Family Clinic · Islamabad</p>
+          </div>
+        </header>
+        <div
+          ref={panel}
+          onScroll={(e) => {
+            const n = e.currentTarget;
+            follow.current = n.scrollHeight - n.clientHeight - n.scrollTop < 60;
+            if (follow.current) setJump(false);
+          }}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-7"
+        >
+          {history.isPending ? (
+            <Loading />
+          ) : history.isError ? (
+            <Retry what="your conversation" retry={() => history.refetch()} />
+          ) : !messages.length ? (
+            <div className="my-auto max-w-lg self-center py-4">
+              <div className="bg-primary mb-5 grid size-14 place-items-center rounded-2xl text-white">
+                <AudioLines size={30} />
+              </div>
+              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                Hello, {name.split(" ")[0]}.
+              </h2>
+              <p className="text-muted-foreground mt-2 mb-6">
+                How can I help with your appointment today?
+              </p>
+              <div className="space-y-2">
+                {prompts.map(({ icon: Icon, label, text }) => (
+                  <button
+                    key={label}
+                    className="action min-h-12 w-full justify-start gap-3"
+                    onClick={() => fill(text)}
+                  >
+                    <Icon className="text-primary" size={18} />
+                    {label}
+                    <ArrowUpRight
+                      size={16}
+                      className="text-muted-foreground ml-auto"
+                    />
+                  </button>
+                ))}
+              </div>
+              <button
+                className="hint mt-4 text-left hover:underline"
+                onClick={() => fill("Parson busy hoon, Friday kar do")}
+              >
+                Try Roman Urdu · “Parson busy hoon, Friday kar do”
+              </button>
+            </div>
+          ) : (
+            <div
+              role="log"
+              className="space-y-5 text-[15px] leading-relaxed wrap-anywhere"
+            >
+              {messages.map((m, i) =>
+                m.role === "user" ? (
+                  <p
+                    key={m.id}
+                    className="bg-primary ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-sm px-4 py-3 whitespace-pre-wrap text-white"
+                  >
+                    {m.text}
+                  </p>
+                ) : (
+                  <div key={m.id} className="flex items-start gap-2">
+                    <span className="tag size-8 shrink-0 justify-center p-0">
+                      <AudioLines size={17} />
+                    </span>
+                    <div className="max-w-xl min-w-0">
+                      {m.kind === "EMERGENCY" ? (
+                        <div role="alert" className="fail space-y-2">
+                          <strong>Seek emergency help now</strong>
+                          <p>{m.text}</p>
+                          <a href="tel:1122" className="action danger">
+                            <Phone size={15} />
+                            Call 1122
+                          </a>
+                        </div>
+                      ) : (
+                        <>
+                          <p
+                            className={
+                              m.kind === "ERROR"
+                                ? "fail"
+                                : "bg-muted rounded-2xl rounded-tl-sm px-4 py-3 whitespace-pre-wrap"
+                            }
+                          >
+                            {m.text}
+                          </p>
+                          {m.card && (
+                            <Proposal
+                              card={m.card}
+                              active={m === last && !uncertain}
+                              disabled={busy}
+                              decide={(yes) => request("", m.card, yes)}
+                            />
+                          )}
+                          {m === last && !uncertain && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {m.options?.map((s) => (
+                                <button
+                                  key={s.doctorId + s.date + s.time}
+                                  disabled={busy}
+                                  className="action text-primary"
+                                  onClick={() =>
+                                    request(s.label + " with " + s.doctorName)
+                                  }
+                                >
+                                  {s.label}
+                                </button>
+                              ))}
+                              {m.quickReplies?.map((t) => (
+                                <button
+                                  key={t}
+                                  disabled={busy}
+                                  className="action"
+                                  onClick={() => request(t)}
+                                >
+                                  {t}
+                                </button>
+                              ))}
+                              {m.kind === "ERROR" &&
+                                messages[i - 1]?.role === "user" && (
+                                  <button
+                                    className="action"
+                                    disabled={busy}
+                                    onClick={() => fill(messages[i - 1].text)}
+                                  >
+                                    Edit and retry
+                                  </button>
+                                )}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ),
+              )}
+            </div>
+          )}
+          <div role="status" className="hint mt-3">
+            {busy && (
+              <div className="lineup">
+                <LoaderCircle size={16} className="shrink-0 animate-spin" />
+                {progress} {slow && "This is taking longer than usual."}
+              </div>
+            )}
+          </div>
+        </div>
+        {jump && (
+          <button
+            className="action self-center"
+            onClick={() => {
+              follow.current = true;
+              setJump(false);
+              panel.current?.scrollTo(0, panel.current.scrollHeight);
+            }}
+          >
+            Latest message ↓
+          </button>
+        )}
+        {uncertain && (
+          <div className="fail mx-3">
+            We couldn’t verify the result.{" "}
+            <button disabled={busy} className="underline" onClick={check}>
+              Check appointments again
+            </button>
+          </div>
+        )}
+        <Composer
+          draft={draft}
+          edit={edit}
+          busy={busy || uncertain || !history.data}
+          visible={!tab}
+          send={() => {
+            request(draft.trim());
+            edit("");
+          }}
+        />
+      </section>
+      <aside
+        className={
+          "min-h-0 overflow-y-auto pb-2 lg:block " + (tab ? "block" : "hidden")
+        }
+      >
+        <Visits name={name} ask={fill} />
+      </aside>
+    </div>
+  );
+}
