@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { LiveDot, Monogram } from "@/components/ui/misc";
 import { SlotBoard, Perforation } from "@/components/landing/slot-board";
+import { ScrollToTop } from "@/components/scroll-to-top";
 import { useReveal, useScrollReveal } from "@/lib/motion";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
@@ -638,6 +639,7 @@ export function Landing({
           <span>Emergency? Call 1122.</span>
         </div>
       </footer>
+      <ScrollToTop />
     </div>
   );
 }
