@@ -115,6 +115,14 @@ npm run verify:ai       # End-to-end /api/chat AI flow checks (uses AI quota; re
 npm run check           # TypeScript (tsc --noEmit) + ESLint + production build (next build)
 ```
 
+### Browser regression test
+
+Use a disposable PostgreSQL database with the default clinic date. The browser suite signs in as all eight users and resets the clinic at the beginning and end. It also tests the AI outage state when no providers are configured.
+
+1. Install the optional test runner with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`.
+2. Run the app with `npm run dev -- --port 3100`.
+3. Run `RESET_LOCAL_CLINIC=yes node tests/clinic-browser.mjs`. Set `CHROMIUM_PATH` to use an existing Chromium executable.
+
 ---
 
 ## ⚙️ Environment Variables
