@@ -7,12 +7,7 @@ export const Spinner = ({ className }: { className?: string }) => (
 );
 
 export const Skeleton = ({ className }: { className?: string }) => (
-  <div
-    className={cn(
-      "from-muted via-muted/40 to-muted animate-pulse rounded-lg bg-gradient-to-r",
-      className,
-    )}
-  />
+  <div aria-hidden="true" className={cn("shimmer rounded-lg", className)} />
 );
 
 export const Badge = ({

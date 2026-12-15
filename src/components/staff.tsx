@@ -11,7 +11,15 @@ import {
 } from "@/lib/clinic-api";
 import type { Appointment, ClinicInfo, Doctor } from "@/shared/schemas/clinic";
 import { Dialog, DialogTrigger, DialogClose, DialogContent } from "./ui/dialog";
-import { Loading, Retry, useClinic, useVisits, longDate } from "./clinic";
+import {
+  HistorySkeleton,
+  Retry,
+  SlotsSkeleton,
+  TableSkeleton,
+  useClinic,
+  useVisits,
+  longDate,
+} from "./clinic";
 
 function Reset() {
   const [open, set] = useState(false);
@@ -87,7 +95,7 @@ function History({ visit: a }: { visit: Appointment }) {
       </p>
       <h3 className="mt-4 mb-3 font-semibold">Change history</h3>
       {history.isPending ? (
-        <Loading />
+        <HistorySkeleton />
       ) : history.isError ? (
         <Retry what="history" retry={() => history.refetch()} />
       ) : !history.data.length ? (
@@ -131,7 +139,7 @@ function Slots({
       <h3 className="font-semibold">{doctor.name}</h3>
       <p className="hint">{doctor.speciality}</p>
       {q.isPending ? (
-        <Loading />
+        <SlotsSkeleton />
       ) : q.isError ? (
         <Retry what="schedule" retry={() => q.refetch()} />
       ) : q.data.closedReason ? (
@@ -298,6 +306,9 @@ function Reception({
                 </span>
                 <span>
                   {a.dateLabel} · {a.time}
+                  {a.latestChange && (
+                    <small className="hint block">{a.latestChange}</small>
+                  )}
                 </span>
                 <span>
                   <span
@@ -347,7 +358,7 @@ export function Staff({ doctor }: { doctor?: string }) {
         {!doctor && <Reset />}
       </header>
       {clinic.isPending || visits.isPending ? (
-        <Loading />
+        <TableSkeleton />
       ) : clinic.isError || visits.isError ? (
         <Retry
           what="appointments"

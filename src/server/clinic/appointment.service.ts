@@ -52,7 +52,11 @@ async function finishRejected(user: SessionUser, p: PendingRow, code: ReasonCode
   return stored;
 }
 
-export async function confirmPending(user: SessionUser, pendingId: string): Promise<ConfirmResult> {
+export async function confirmPending(
+  user: SessionUser,
+  pendingId: string,
+  lang: "en" | "roman_urdu" = "en",
+): Promise<ConfirmResult> {
   const first = await getPending(pendingId, user.id);
   if (!first) throw Errors.notFound("Confirmation not found");
   const replay = async (p: PendingRow): Promise<ConfirmResult | null> => {
@@ -95,7 +99,10 @@ export async function confirmPending(user: SessionUser, pendingId: string): Prom
         await repo.insertChangeLog(c, {
           appointmentId, action: "CREATED", newDate: date, newTime: time, byUserId: user.id, byRole: user.role,
         });
-        message = `Booked: ${doctor.name} on ${at(date!, time!)}.`;
+        message =
+          lang === "roman_urdu"
+            ? `Book ho gayi: ${doctor.name} ke saath ${longDateLabel(date!)} ko ${time!} baje.`
+            : `Booked: ${doctor.name} on ${at(date!, time!)}.`;
       } else {
         const appt = await repo.getAppointment(p.payload.appointmentId ?? "", c, true);
         if (!appt || appt.patientId !== user.id || appt.status !== "BOOKED") throw new Reject("NO_APPOINTMENT");
@@ -109,13 +116,19 @@ export async function confirmPending(user: SessionUser, pendingId: string): Prom
             appointmentId, action: "RESCHEDULED", oldDate: appt.date, oldTime: appt.time, newDate: date, newTime: time,
             byUserId: user.id, byRole: user.role,
           });
-          message = `Done. Your appointment with ${doctor.name} has moved from ${at(appt.date, appt.time)} to ${at(date!, time!)}.`;
+          message =
+            lang === "roman_urdu"
+              ? `Ho gaya. Aap ki ${doctor.name} ke saath appointment ${longDateLabel(appt.date)} ko ${appt.time} baje se ${longDateLabel(date!)} ko ${time!} baje par shift ho gayi hai.`
+              : `Done. Your appointment with ${doctor.name} has moved from ${at(appt.date, appt.time)} to ${at(date!, time!)}.`;
         } else {
           await c.query("UPDATE appointments SET status = 'CANCELLED', updated_at = now() WHERE id = $1", [appt.id]);
           await repo.insertChangeLog(c, {
             appointmentId, action: "CANCELLED", oldDate: appt.date, oldTime: appt.time, byUserId: user.id, byRole: user.role,
           });
-          message = `Your appointment with ${doctor.name} on ${at(appt.date, appt.time)} has been cancelled.`;
+          message =
+            lang === "roman_urdu"
+              ? `Aap ki ${doctor.name} ke saath ${longDateLabel(appt.date)} ko ${appt.time} baje ki appointment cancel ho gayi hai.`
+              : `Your appointment with ${doctor.name} on ${at(appt.date, appt.time)} has been cancelled.`;
         }
       }
       const stored: Stored = { status: "DONE", message, appointmentId };
@@ -139,11 +152,15 @@ export async function confirmPending(user: SessionUser, pendingId: string): Prom
   }
 }
 
-export async function declinePending(user: SessionUser, pendingId: string): Promise<DeclineResult> {
+export async function declinePending(
+  user: SessionUser,
+  pendingId: string,
+  lang: "en" | "roman_urdu" = "en",
+): Promise<DeclineResult> {
   const p = await getPending(pendingId, user.id);
   if (!p) throw Errors.notFound("Confirmation not found");
   if (p.status === "CONFIRMED") throw Errors.conflict("This change was already confirmed.");
-  const message = "Okay, nothing was changed.";
+  const message = lang === "roman_urdu" ? "Theek hai, kuch change nahi hua." : "Okay, nothing was changed.";
   if (p.status === "PENDING") {
     const won = await finishPending(p.id, "DECLINED", { status: "DECLINED", message });
     if (won) await saveChatMessage(user.id, { role: "assistant", text: message });
