@@ -1,4 +1,5 @@
 import "server-only";
+import { rejection } from "./ai/templates";
 import type {
   Appointment, ConfirmationCard, ConfirmResult, DeclineResult, ReasonCode, SlotOption,
 } from "@/shared/schemas/clinic";
@@ -41,10 +42,11 @@ async function slotOf(p: PendingRow) {
 async function finishRejected(user: SessionUser, p: PendingRow, code: ReasonCode, final: "FAILED" | "EXPIRED"): Promise<ConfirmResult> {
   const { doctor, date, time } = await slotOf(p);
   const options = doctor && code === "SLOT_TAKEN" && date ? await alternativeOptions(doctor, date, time) : [];
-  const message = `${reasonMessage(code, doctor, date, time)}${code === "SLOT_TAKEN" ? " Nothing was changed." : ""}`;
+  const message = p.payload.lang === "roman_urdu" ? rejection({reasonCode:code,doctor,date,time,options}, "roman_urdu").text : `${reasonMessage(code, doctor, date, time)}${code === "SLOT_TAKEN" ? " Nothing was changed." : ""}`;
   const stored: Stored = { status: "REJECTED", reasonCode: code, message, options };
   const won = await finishPending(p.id, final, stored);
-  if (won) await saveChatMessage(user.id, { role: "assistant", text: message, options: options.length ? options : undefined });
+  if (won) await saveChatMessage(user.id, { role: "assistant", text: message, options: options.length ? options : undefined },
+    undefined, code === "SLOT_TAKEN" && doctor ? {doctorId:doctor.id,doctorName:doctor.name,date,time,label:at(date,time)} : undefined);
   else {
     const again = await getPending(p.id, user.id);
     if (again?.result) return toResult(again.result as Stored);
@@ -55,7 +57,7 @@ async function finishRejected(user: SessionUser, p: PendingRow, code: ReasonCode
 export async function confirmPending(
   user: SessionUser,
   pendingId: string,
-  lang: "en" | "roman_urdu" = "en",
+  lang?: "en" | "roman_urdu",
 ): Promise<ConfirmResult> {
   const first = await getPending(pendingId, user.id);
   if (!first) throw Errors.notFound("Confirmation not found");
@@ -100,7 +102,7 @@ export async function confirmPending(
           appointmentId, action: "CREATED", newDate: date, newTime: time, byUserId: user.id, byRole: user.role,
         });
         message =
-          lang === "roman_urdu"
+          (lang ?? p.payload.lang) === "roman_urdu"
             ? `Book ho gayi: ${doctor.name} ke saath ${longDateLabel(date!)} ko ${time!} baje.`
             : `Booked: ${doctor.name} on ${at(date!, time!)}.`;
       } else {
@@ -117,7 +119,7 @@ export async function confirmPending(
             byUserId: user.id, byRole: user.role,
           });
           message =
-            lang === "roman_urdu"
+            (lang ?? p.payload.lang) === "roman_urdu"
               ? `Ho gaya. Aap ki ${doctor.name} ke saath appointment ${longDateLabel(appt.date)} ko ${appt.time} baje se ${longDateLabel(date!)} ko ${time!} baje par shift ho gayi hai.`
               : `Done. Your appointment with ${doctor.name} has moved from ${at(appt.date, appt.time)} to ${at(date!, time!)}.`;
         } else {
@@ -126,11 +128,13 @@ export async function confirmPending(
             appointmentId, action: "CANCELLED", oldDate: appt.date, oldTime: appt.time, byUserId: user.id, byRole: user.role,
           });
           message =
-            lang === "roman_urdu"
+            (lang ?? p.payload.lang) === "roman_urdu"
               ? `Aap ki ${doctor.name} ke saath ${longDateLabel(appt.date)} ko ${appt.time} baje ki appointment cancel ho gayi hai.`
               : `Your appointment with ${doctor.name} on ${at(appt.date, appt.time)} has been cancelled.`;
         }
       }
+      if (p.kind !== "CANCEL")
+        await c.query("DELETE FROM waitlist WHERE patient_id=$1 AND doctor_id=$2 AND appt_date=$3 AND appt_time=$4", [user.id,doctorId,date,time]);
       const stored: Stored = { status: "DONE", message, appointmentId };
       await finishPending(p.id, "CONFIRMED", stored, c);
       await c.query(
@@ -155,12 +159,12 @@ export async function confirmPending(
 export async function declinePending(
   user: SessionUser,
   pendingId: string,
-  lang: "en" | "roman_urdu" = "en",
+  lang?: "en" | "roman_urdu",
 ): Promise<DeclineResult> {
   const p = await getPending(pendingId, user.id);
   if (!p) throw Errors.notFound("Confirmation not found");
   if (p.status === "CONFIRMED") throw Errors.conflict("This change was already confirmed.");
-  const message = lang === "roman_urdu" ? "Theek hai, kuch change nahi hua." : "Okay, nothing was changed.";
+  const message = (lang ?? p.payload.lang) === "roman_urdu" ? "Theek hai, kuch change nahi hua." : "Okay, nothing was changed.";
   if (p.status === "PENDING") {
     const won = await finishPending(p.id, "DECLINED", { status: "DECLINED", message });
     if (won) await saveChatMessage(user.id, { role: "assistant", text: message });

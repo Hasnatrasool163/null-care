@@ -1,5 +1,6 @@
 "use client";
 import { useNavigation } from "./navigation";
+import { ChangeHistory, exportRows } from "./change-history";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { RotateCcw, ChevronRight, Table2, CalendarDays } from "lucide-react";
@@ -101,23 +102,8 @@ function History({ visit: a }: { visit: Appointment }) {
         <HistorySkeleton />
       ) : history.isError ? (
         <Retry what="history" retry={() => history.refetch()} />
-      ) : !history.data.length ? (
-        <p className="hint">No changes yet.</p>
       ) : (
-        history.data.map((h) => (
-          <div
-            className="border-primary mb-3 border-l-2 px-4 text-sm"
-            key={h.id}
-          >
-            {h.label}
-            <p className="hint">
-              {new Date(h.at).toLocaleString("en-GB", {
-                timeZone: "Asia/Karachi",
-              })}{" "}
-              PKT
-            </p>
-          </div>
-        ))
+        <ChangeHistory visit={a} entries={history.data} />
       )}
     </DialogContent>
   );
@@ -248,6 +234,36 @@ function Reception({
         >
           Clear filters
         </button>
+        {!day && (
+          <button
+            className="action"
+            disabled={!filtered.length}
+            onClick={() =>
+              exportRows("appointments", [
+                [
+                  "Patient",
+                  "Doctor",
+                  "Speciality",
+                  "Date",
+                  "Time (PKT)",
+                  "Status",
+                  "Reason",
+                ],
+                ...filtered.map((a) => [
+                  a.patientName,
+                  a.doctorName,
+                  a.speciality,
+                  a.date,
+                  a.time,
+                  a.status,
+                  a.reason ?? "",
+                ]),
+              ])
+            }
+          >
+            Export CSV
+          </button>
+        )}
         <div className="lineup md:ml-auto">
           <button
             className="action aria-pressed:bg-primary aria-pressed:text-white"

@@ -149,6 +149,11 @@ async function main() {
   r = await prop("hira", { kind: "BOOK", doctorId: nadia.id, date: "2026-12-17", time: "11:00" });
   check("Hira asks Bilal's taken slot -> SLOT_TAKEN with alternatives", r.reasonCode === "SLOT_TAKEN" && r.options.length > 0 && r.options.every((o) => !(o.date === "2026-12-17" && o.time === "11:00")), r);
   check("alternatives are max 4, sorted close to the request", r.options.length <= 4 && r.options[0].date === "2026-12-17", r.options);
+  const watch = { doctorId: nadia.id, date: "2026-12-17", time: "11:00", confirm: true };
+  check("waitlist requires confirmation", (await c.hira.post("/api/waitlist", {...watch,confirm:false})).status === 400);
+  check("join taken slot", (await c.hira.post("/api/waitlist", watch)).status === 200);
+  check("waitlist private", (await c.bilal.get("/api/waitlist")).data?.length === 0 && (await c.reception.get("/api/waitlist")).status === 403);
+  check("taken slot has no offer", (await c.hira.get("/api/waitlist/offers")).data?.length === 0);
   check("no booking created by SLOT_TAKEN", (await c.hira.get("/api/appointments")).data.length === 0);
   r = await prop("bilal", { kind: "BOOK", doctorId: kashif.id, date: "2026-12-17", time: "11:00" });
   check("Bilal books Kashif Thu (not his day) -> DOCTOR_NOT_WORKING", r.reasonCode === "DOCTOR_NOT_WORKING");
@@ -318,12 +323,22 @@ async function main() {
   console.log("\n[logout does not sign out other sessions]");
   const b2 = await loginAs("bilal");
   const lo = await b2.post("/api/auth/logout");
+  const offers = (await c.hira.get("/api/waitlist/offers")).data;
+  check("freed slot offered privately", offers?.length === 1 && offers[0].time === watch.time && !JSON.stringify(offers).includes("Bilal"));
+  const offer = await prop("hira", {kind:"BOOK", ...watch});
+  check("offer requires confirmation", offer.status === "CARD" && (await c.hira.get("/api/waitlist/offers")).data?.length === 1);
+  if (offer.card) {
+    const booked = await c.hira.post(`/api/pending/${offer.card.pendingId}/confirm`);
+    check("confirmed offer consumed", booked.data?.status === "DONE" && (await c.hira.get("/api/waitlist")).data?.length === 0);
+    check("another patient can join", (await c.bilal.post("/api/waitlist",watch)).status === 200);
+  }
   check("logout ok", lo.status === 200);
   check("other Bilal session still works after logout", (await c.bilal.get("/api/appointments")).status === 200);
 
   console.log("\n[reset restores seed]");
   await c.bilal.post(`/api/pending/${bp.card.pendingId}/decline`);
   const rs2 = await c.reception.post("/api/admin/reset");
+  check("reset clears waitlist", (await c.bilal.get("/api/waitlist")).data?.length === 0);
   check("reset ok", rs2.status === 200);
   check("reset again is safe", (await c.reception.post("/api/admin/reset")).status === 200);
   all = (await c.reception.get("/api/appointments")).data;

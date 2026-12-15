@@ -20,11 +20,14 @@ import {
 } from "@/lib/clinic-api";
 import { VisitPicker, type Picker } from "./visit-picker";
 import type {
+  SlotOption,
   ChatMessage,
   ConfirmationCard,
   ProposeRequest,
 } from "@/shared/schemas/clinic";
+import { api } from "@/lib/api-client";
 import { Composer } from "./composer";
+import { WaitButton } from "./waitlist";
 import { Visits } from "./visits";
 import { Proposal } from "./proposal";
 import { ChatSkeleton, Retry } from "./clinic";
@@ -75,6 +78,14 @@ export function Patient({ name }: { name: string }) {
   });
   const messages = history.data ?? [];
   const last = messages.at(-1);
+  const interpretations = useQuery({
+    queryKey: ["interpretations", last?.id],
+    enabled: !!last && !busy,
+    queryFn: () =>
+      api<Record<string, { chips: string[] | null; slot: SlotOption | null }>>(
+        "/api/chat/interpretations",
+      ),
+  });
   useEffect(() => {
     if (!busy) return;
     const timer = setTimeout(() => setSlow(true), 8000);
@@ -113,6 +124,13 @@ export function Patient({ name }: { name: string }) {
       setTab(false);
       return;
     }
+    if (action.visit) {
+      const a = action.visit;
+      setTab(false);
+      edit(
+        `${action.kind === "CANCEL" ? "Cancel" : "Reschedule"} my appointment with ${a.doctorName} on ${a.dateLabel} at ${a.time}`,
+      );
+    }
     if (action.kind === "CANCEL" && action.visit)
       void propose({ kind: "CANCEL", appointmentId: action.visit.id });
     else open(action);
@@ -131,6 +149,10 @@ export function Patient({ name }: { name: string }) {
     try {
       await client.cancelQueries({ queryKey: ["conversation"] });
       const result = await proposeChange(input);
+      if (result.status === "REJECTED" && result.reasonCode === "SLOT_TAKEN") {
+        await history.refetch();
+        return;
+      }
       append(
         result.status === "CARD"
           ? { ...line(result.card.summary), card: result.card }
@@ -220,6 +242,8 @@ export function Patient({ name }: { name: string }) {
           AbortSignal.timeout(45000),
         );
       }
+      void client.invalidateQueries({ queryKey: ["waitlist"] });
+      if (card) void history.refetch();
       const before = client.getQueryData(["visits"]);
       await client.invalidateQueries({ queryKey: ["visits"] });
       if (before && before !== client.getQueryData(["visits"]))
@@ -373,6 +397,21 @@ export function Patient({ name }: { name: string }) {
                           >
                             {m.text}
                           </p>
+                          {interpretations.data?.[m.id]?.chips && (
+                            <div className="hint mt-2 flex flex-wrap items-center gap-1">
+                              Understood as
+                              {interpretations.data[m.id].chips?.map((chip) => (
+                                <span className="tag" key={chip}>
+                                  {chip}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {m === last && interpretations.data?.[m.id]?.slot && (
+                            <WaitButton
+                              slot={interpretations.data[m.id].slot!}
+                            />
+                          )}
                           {m.card && (
                             <Proposal
                               card={m.card}
@@ -462,7 +501,7 @@ export function Patient({ name }: { name: string }) {
           draft={draft}
           edit={edit}
           busy={busy || uncertain || !history.data}
-          visible={!tab}
+          visible={!tab && !picker}
           send={() => {
             request(draft.trim());
             edit("");

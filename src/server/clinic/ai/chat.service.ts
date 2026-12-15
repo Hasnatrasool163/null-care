@@ -10,7 +10,7 @@ import type {
 } from "@/shared/schemas/clinic";
 import type { SessionUser } from "@/shared/schemas/auth";
 import { structured } from "@/lib/llm";
-import { buildCalendar, isPast, slotLabel } from "../clock";
+import { buildCalendar, dateLabel, isPast, slotLabel } from "../clock";
 import {
   listAppointmentsForPatient,
   listDoctors,
@@ -47,11 +47,18 @@ type Ctx = {
   emit: Emit;
   lang: Lang;
   userMsg: ChatMessage;
+  chips?: string[];
+  waitSlot?: SlotOption;
   pending: Pending | null;
   doctors: Doctor[];
   upcoming: Appointment[];
   recent: ChatMessage[];
 };
+
+function interpret(ctx: Ctx, doctor?: string, date?: string | null, time?: string | null, kept = false) {
+  ctx.chips = [doctor, date && dateLabel(date), time, kept && "Kept same time"]
+    .filter((value): value is string => !!value);
+}
 
 const MAX_OPTIONS = 6;
 
@@ -128,7 +135,7 @@ async function send(ctx: Ctx, out: Out): Promise<void> {
     options: out.options?.length ? out.options : undefined,
     quickReplies: out.quickReplies?.length ? out.quickReplies : undefined,
     kind: out.kind ?? "NORMAL",
-  });
+  }, ctx.chips, ctx.waitSlot);
   ctx.emit({ type: "message", message: saved });
 }
 
@@ -141,6 +148,8 @@ async function present(
     await send(ctx, { ...T.cardIntro(res.card, ctx.lang), card: res.card });
     return;
   }
+  if (res.reasonCode === "SLOT_TAKEN" && info.doctor && info.date && info.time)
+    ctx.waitSlot = toOption(info.doctor, info.date, info.time);
   const taggedOptions = info.action
     ? res.options.map((o) => ({ ...o, action: o.action ?? info.action }))
     : res.options;
@@ -249,6 +258,7 @@ async function handleBook(
   time: string | null,
 ): Promise<void> {
   const { lang } = ctx;
+  interpret(ctx, doctor?.name, date, time);
   if (!doctor) return send(ctx, T.askDoctor(ctx.doctors, lang, unknown));
   if (!date) {
     const opts = await freeSlotsAhead(doctor, 6, "BOOK");
@@ -259,6 +269,7 @@ async function handleBook(
     const code = validateSlot(doctor, date, slotGrid(doctor)[0]);
     if (code === "CLOSED_WEEKEND" || code === "DOCTOR_NOT_WORKING") {
       const res = await planBook(ctx.user, {
+        lang: ctx.lang,
         doctorId: doctor.id,
         date,
         time: slotGrid(doctor)[0],
@@ -275,6 +286,7 @@ async function handleBook(
   }
   ctx.emit({ type: "status", text: T.statusChecking(doctor.name, date, lang) });
   const res = await planBook(ctx.user, {
+    lang: ctx.lang,
     doctorId: doctor.id,
     date,
     time,
@@ -297,6 +309,7 @@ async function handleReschedule(
   let time = explicitTime;
   if (!time && hour !== null && doctor)
     time = normalizeTime(doctor, hour, intent.minute, intent.meridiem);
+  interpret(ctx, appt.doctorName, date, time ?? (date && !intent.dayPart ? appt.time : null), !!date && !intent.dayPart && (!time || (intent.keepSameTime === true && time === appt.time)));
   if (!date && !time && !intent.dayPart && !intent.keepSameTime)
     return send(ctx, T.askNewSlot(appt, lang));
   if (!time && intent.dayPart && doctor) {
@@ -308,6 +321,7 @@ async function handleReschedule(
   const target = date ?? appt.date;
   ctx.emit({ type: "status", text: T.statusChecking(appt.doctorName, target, lang) });
   const res = await planReschedule(ctx.user, {
+    lang: ctx.lang,
     appointmentId: appt.id,
     date: date ?? undefined,
     time: time ?? undefined,
@@ -339,7 +353,7 @@ async function handleAvailability(
   const first = slotGrid(doctor)[0];
   const code = validateSlot(doctor, date, first);
   if (code === "CLOSED_WEEKEND" || code === "DOCTOR_NOT_WORKING") {
-    const res = await planBook(ctx.user, { doctorId: doctor.id, date, time: first });
+    const res = await planBook(ctx.user, { lang: ctx.lang, doctorId: doctor.id, date, time: first });
     return present(ctx, res, { doctor, date, action: "BOOK" });
   }
   const opts = await freeSlots(doctor, date, intent.dayPart, MAX_OPTIONS, "BOOK");
@@ -387,7 +401,7 @@ function toHHMM(hour: number | null, minute: number | null): string | null {
 }
 
 const HAS_EXPLICIT_TIME =
-  /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|gyarah|barah|das|nau|aath|saat|chhe|paanch|chaar|teen)\b/i;
+  /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|saade|dedh|dhai|gyarah|barah|das|nau|aath|saat|chhe|paanch|chaar|teen)\b/i;
 
 async function dispatchIntent(
   ctx: Ctx,
@@ -422,13 +436,15 @@ async function dispatchIntent(
       return pending ? doDecline(ctx, pending) : send(ctx, T.declined(lang));
     case "AVAILABILITY": {
       const { doctor, unknown } = resolveDoctor(ctx.doctors, intent);
+      interpret(ctx, doctor?.name, date);
       return handleAvailability(ctx, intent, doctor, unknown, date);
     }
     case "CANCEL": {
       ctx.emit({ type: "status", text: T.statusLookup(lang) });
       const sel = selectAppointment(ctx, intent, pending, "cancel");
       if (!isAppt(sel)) return send(ctx, sel);
-      const res = await planCancel(ctx.user, { appointmentId: sel.id });
+      interpret(ctx, sel.doctorName, sel.date, sel.time);
+      const res = await planCancel(ctx.user, { lang: ctx.lang, appointmentId: sel.id });
       return present(ctx, res, { doctorName: sel.doctorName, date: sel.date, time: sel.time });
     }
     case "BOOK":

@@ -97,7 +97,7 @@ export function cardIntro(card: ConfirmationCard, lang: Lang): Reply {
       `Barah-e-karam tasdeeq karein: ${doc} (${card.speciality}) ke saath ${when(card.new.date, card.new.time, lang)} appointment book hogi. Jab tak aap confirm nahi karenge book nahi hogi.`,
     );
   } else {
-    text = card.summary;
+    text = pick(lang, card.summary, "Tabdeeli ke liye tafseel dekh kar tasdeeq karein.");
   }
   return { text };
 }
@@ -287,7 +287,7 @@ export function slotsOffer(opts: SlotOption[], doctorName: string, lang: Lang, d
 export function askDoctor(doctors: Doctor[], lang: Lang, unknownName?: string): Reply {
   const list = doctors.map((d) => `${d.name} (${d.speciality})`).join(", ");
   const pre = unknownName
-    ? pick(lang, `I could not find a doctor called "${unknownName}". `, `"${unknownName}" naam ke koi doctor nahi mile. `)
+    ? pick(lang, `I could not find that doctor. `, `Yeh doctor nahi mile. `)
     : "";
   return {
     text:

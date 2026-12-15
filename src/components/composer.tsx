@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Mic, Square, X } from "lucide-react";
 
 type Recognition = {
@@ -19,6 +19,14 @@ type SpeechWindow = Window & {
   SpeechRecognition?: new () => Recognition;
   webkitSpeechRecognition?: new () => Recognition;
 };
+const subscribe = () => () => {};
+function supportsSpeech() {
+  return (
+    typeof window !== "undefined" &&
+    ("SpeechRecognition" in window || "webkitSpeechRecognition" in window)
+  );
+}
+
 export function Composer({
   draft,
   edit,
@@ -40,6 +48,11 @@ export function Composer({
   const [notice, setNotice] = useState("");
   const [words, setWords] = useState("");
   const [seconds, setSeconds] = useState(0);
+  const canDictate = useSyncExternalStore(
+    subscribe,
+    supportsSpeech,
+    () => false,
+  );
   const recording = stage !== "ready";
   function discard() {
     const rec = active.current;
@@ -87,7 +100,13 @@ export function Composer({
       );
       return;
     }
-    const rec = new Speech();
+    let rec: Recognition;
+    try {
+      rec = new Speech();
+    } catch {
+      setNotice("Voice input unavailable. You can still type.");
+      return;
+    }
     active.current = rec;
     rec.lang = "en-US";
     rec.interimResults = true;
@@ -206,8 +225,12 @@ export function Composer({
           <>
             <button
               aria-label="Dictate message"
-              title="Dictate in English"
-              disabled={busy}
+              title={
+                canDictate
+                  ? "Dictate in English"
+                  : "Voice input unavailable. Type your message."
+              }
+              disabled={!canDictate || busy}
               className="action text-muted-foreground size-11 border-none"
               onClick={start}
             >
@@ -229,7 +252,9 @@ export function Composer({
         )}
       </div>
       <div className="text-muted-foreground mt-2 text-center text-xs">
-        {draft.length >= 450 ? (
+        {!canDictate ? (
+          "Voice input unavailable here. Type your message or use keyboard dictation."
+        ) : draft.length >= 450 ? (
           <span className={draft.length > 500 ? "text-destructive" : ""}>
             {draft.length} / 500 characters
           </span>
