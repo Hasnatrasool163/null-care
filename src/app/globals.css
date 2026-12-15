@@ -324,3 +324,12 @@ button:enabled, summary { cursor: pointer; }
 .assistant-thinking > span:nth-child(2) { animation-delay: 0.4s; }
 .assistant-thinking > span:nth-child(4) { animation-delay: 0.8s; }
 .assistant-thinking > span:nth-child(3) { animation-delay: 1.2s; }
+
+/* Bell wiggle when there is something unread. */
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-14deg); }
+  40% { transform: rotate(10deg); }
+  60% { transform: rotate(-6deg); }
+  80% { transform: rotate(3deg); }
+}

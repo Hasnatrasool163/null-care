@@ -1,11 +1,15 @@
 "use client";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { BellRing, Check, Hourglass, X } from "lucide-react";
 import { api } from "@/lib/api-client";
 import type { SlotOption, WaitlistEntry, WaitlistOffer } from "@/shared/schemas/clinic";
 import type { Picker } from "./visit-picker";
-import { toast } from "sonner";
-import { BellRing, Check, Clock3, ListChecks, X } from "lucide-react";
+import { Button } from "./ui/button";
+import { ConfirmDialog } from "./ui/dialog";
+import { LiveDot, Monogram } from "./ui/misc";
+import { cn } from "@/lib/utils";
 
 const key = (s: SlotOption) => s.doctorId + s.date + s.time;
 function useList() {
@@ -35,72 +39,208 @@ function useWaitlistMutation() {
         client.invalidateQueries({ queryKey: ["waitlist-offers"] }),
         client.invalidateQueries({ queryKey: ["notifications"] }),
       ]);
-      toast.success(vars.leave ? "Waitlist request removed" : "You joined the waitlist");
+      toast.success(vars.leave ? "Waitlist request removed" : "You joined the waitlist", {
+        description: vars.leave ? undefined : "If it frees up, it’s held for you and you’ll get a notification.",
+      });
     },
     onError: () => toast.error("Couldn’t update the waitlist. Check availability and try again."),
   });
 }
+const pktTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Karachi" });
 
+/** Join or leave the queue for one taken slot. Always asks before changing anything. */
 export function WaitButton({ slot, leave = false }: { slot: SlotOption; leave?: boolean }) {
   const [review, set] = useState(false);
   const list = useList();
   const change = useWaitlistMutation();
   if (!leave && list.data?.some((s) => key(s) === key(slot)))
-    return <span className="hint">On waitlist · manage in My appointments</span>;
+    return (
+      <span className="tag tag-sun">
+        <Check size={12} aria-hidden="true" />
+        On waitlist · see My appointments
+      </span>
+    );
   return review ? (
-    <div className="space-y-2 text-sm">
-      <p>{leave ? "Remove your request for" : "Join the queue for"} {slot.doctorName} · {slot.label}? {leave ? "You can rejoin while the slot remains booked." : "This does not book a visit; openings are reserved in queue order and sent as in-app notifications."}</p>
-      <button className="action solid" disabled={change.isPending} onClick={() => change.mutate({ slot, leave })}>{change.isPending ? "Saving…" : "Confirm"}</button>{" "}
-      <button className="action" disabled={change.isPending} onClick={() => set(false)}>Back</button>
+    <div className="bg-muted/60 animate-page-in w-full space-y-2 rounded-lg p-3 text-sm">
+      <p>
+        {leave ? "Remove your request for" : "Join the queue for"}{" "}
+        <span className="font-medium">{slot.doctorName}</span> · <span className="time">{slot.label}</span>?{" "}
+        <span className="text-muted-foreground">
+          {leave
+            ? "You can rejoin while the slot is still booked."
+            : "This doesn’t book a visit. Openings are offered in queue order and arrive as notifications."}
+        </span>
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant={leave ? "destructive" : "default"}
+          loading={change.isPending}
+          onClick={() => change.mutate({ slot, leave }, { onSuccess: () => set(false) })}
+        >
+          {change.isPending ? "Saving…" : leave ? "Leave waitlist" : "Join queue"}
+        </Button>
+        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => set(false)}>
+          Back
+        </Button>
+      </div>
     </div>
-  ) : <button className="action" onClick={() => set(true)}>{leave ? "Leave waitlist" : "Join waitlist"}</button>;
+  ) : (
+    <Button size="sm" variant={leave ? "ghost" : "outline"} onClick={() => set(true)}>
+      {!leave && <BellRing size={14} aria-hidden="true" />}
+      {leave ? "Leave waitlist" : "Join waitlist"}
+    </Button>
+  );
 }
 
+/** Patient's waitlist: reserved offers first (with a hold timer), then queued requests. */
 export function WaitlistPanel({ ask }: { ask: (action: Picker) => void }) {
   const list = useList();
   const offers = useOffers();
   const client = useQueryClient();
   const mutation = useWaitlistMutation();
+  const [removing, setRemoving] = useState<WaitlistEntry | null>(null);
+  const [declining, setDeclining] = useState<WaitlistOffer | null>(null);
   const decline = useMutation({
     mutationFn: (id: string) => api(`/api/waitlist/offers/${id}`, { method: "POST", body: { action: "DECLINE" } }),
     onSuccess: async () => {
-      await Promise.all([client.invalidateQueries({ queryKey: ["waitlist"] }), client.invalidateQueries({ queryKey: ["waitlist-offers"] }), client.invalidateQueries({ queryKey: ["notifications"] })]);
-      toast.success("Offer declined. Your request stays active.");
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["waitlist"] }),
+        client.invalidateQueries({ queryKey: ["waitlist-offers"] }),
+        client.invalidateQueries({ queryKey: ["notifications"] }),
+      ]);
+      setDeclining(null);
+      toast.success("Offer declined", { description: "Your request stays in the queue for another opening." });
     },
     onError: () => toast.error("This offer is no longer active. Refresh your waitlist."),
   });
+
   if (list.isError || offers.isError)
-    return <section className="surface p-5"><h2 className="heading">Waitlist</h2><p className="hint mt-3">Waitlist updates are temporarily unavailable. Retrying automatically.</p></section>;
+    return (
+      <p role="status" className="text-muted-foreground flex items-center gap-2 text-xs">
+        <Hourglass size={13} aria-hidden="true" />
+        Waitlist updates are temporarily unavailable. Retrying automatically.
+      </p>
+    );
   const entries = list.data ?? [];
-  const availableOffers = offers.data ?? [];
-  if (!entries.length && !availableOffers.length) return null;
+  const reserved = offers.data ?? [];
+  if (!entries.length && !reserved.length) return null;
+
   return (
-    <section id="waitlist" className="surface space-y-4 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 className="heading lineup"><ListChecks size={19} className="text-primary" /> Your waitlist</h2><p className="hint mt-1">Offers and status updates arrive in the bell notification center.</p></div>
-        <span className="tag">{entries.length} active request{entries.length === 1 ? "" : "s"}</span>
+    <section id="waitlist" aria-labelledby="waitlist-title" className="surface scroll-mt-4 p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="waitlist-title" className="font-display text-xl font-medium">
+          Your waitlist
+        </h2>
+        {reserved.length ? (
+          <span className="tag tag-sun">
+            <LiveDot tone="sun" />
+            {reserved.length} held for you
+          </span>
+        ) : (
+          <span className="tag tag-muted">
+            {entries.length} in queue
+          </span>
+        )}
       </div>
-      <ol className="grid gap-2 rounded-xl bg-accent/45 p-4 text-sm sm:grid-cols-3">
-        <li className="lineup"><Check size={16} className="text-success" /> Request is active</li>
-        <li className="lineup"><BellRing size={16} className="text-primary" /> Opening is reserved for you</li>
-        <li className="lineup"><Clock3 size={16} className="text-primary" /> Accept and confirm within 10 minutes</li>
-      </ol>
-      {!!availableOffers.length && <div className="space-y-3">
-        <h3 className="font-semibold">Reserved offers</h3>
-        {availableOffers.map((offer) => <article key={offer.id} className="border-primary/30 bg-accent/30 rounded-xl border p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><strong>{offer.doctorName}</strong><p className="hint">{offer.label} · held until {new Date(offer.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" })} PKT</p></div><span className="tag">Reserved for you</span></div>
-          <p className="hint mt-2">Accepting opens the usual appointment confirmation. The slot stays reserved while you review it.</p>
-          <div className="mt-3 flex flex-wrap gap-2"><button className="action solid" onClick={() => ask({ kind: "BOOK", doctorId: offer.doctorId, option: offer, waitlistOfferId: offer.id })}>Review and accept</button><button className="action" disabled={decline.isPending} onClick={() => decline.mutate(offer.id)}><X size={15} /> Decline</button></div>
-        </article>)}
-      </div>}
-      <div className="space-y-2">
-        <h3 className="font-semibold">Active requests</h3>
-        {entries.map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-sm">
-          <div><strong>{entry.doctorName}</strong><p className="hint">{entry.label}</p></div>
-          <div className="flex items-center gap-2">{entry.status === "OFFERED" ? <span className="tag bg-success/10 text-success">Offer reserved</span> : <span className="tag">Waiting in queue</span>}<button className="action" disabled={mutation.isPending} onClick={() => mutation.mutate({ slot: entry, leave: true })}>Remove</button></div>
-        </div>)}
-      </div>
-      <p className="hint text-xs">Requests are handled oldest first for each exact doctor and time. An offer holds the slot for 10 minutes; declining or missing it keeps your request active for another opening.</p>
+
+      {!!reserved.length && (
+        <ul className="mt-3 space-y-2">
+          {reserved.map((offer) => (
+            <li key={offer.id} className="border-sun bg-sun-soft/50 animate-page-in rounded-lg border p-3 text-sm">
+              <div className="flex items-center gap-3">
+                <Monogram name={offer.doctorName} className="bg-card size-9 text-xs" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{offer.doctorName}</p>
+                  <p className="time text-xs">{offer.label}</p>
+                </div>
+                <span className="tag tag-sun time shrink-0">
+                  <Hourglass size={12} aria-hidden="true" />
+                  until {pktTime(offer.expiresAt)}
+                </span>
+              </div>
+              <p className="text-muted-foreground mt-2 text-xs">
+                This opening is held for you. Accepting shows the usual confirmation before anything is booked.
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => ask({ kind: "BOOK", doctorId: offer.doctorId, option: offer, waitlistOfferId: offer.id })}
+                >
+                  Review and accept
+                </Button>
+                <Button size="sm" variant="outline" disabled={decline.isPending} onClick={() => setDeclining(offer)}>
+                  <X size={14} aria-hidden="true" />
+                  Decline
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!!entries.length && (
+        <ul className={cn("space-y-2", reserved.length ? "mt-4" : "mt-3")}>
+          {entries.map((entry) => (
+            <li key={entry.id} className="flex items-center gap-3 rounded-lg border p-3 text-sm">
+              <Monogram name={entry.doctorName} className="size-8 text-xs" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{entry.doctorName}</p>
+                <p className="time text-muted-foreground text-xs">{entry.label}</p>
+              </div>
+              {entry.status === "OFFERED" ? (
+                <span className="tag bg-success/12 text-success shrink-0">Held</span>
+              ) : (
+                <span className="text-muted-foreground shrink-0 text-xs">Waiting</span>
+              )}
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Remove request for ${entry.doctorName} ${entry.label}`}
+                disabled={mutation.isPending}
+                onClick={() => setRemoving(entry)}
+              >
+                <X size={14} />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="text-muted-foreground mt-3 text-xs">
+        Requests are handled oldest first for each exact doctor and time. An offer holds the slot for 10 minutes;
+        declining or missing it keeps your request for the next opening.
+      </p>
+
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(v) => !v && setRemoving(null)}
+        title="Leave this waitlist?"
+        description={removing ? `You’ll stop waiting for ${removing.doctorName} · ${removing.label}. You can rejoin while it’s still booked.` : ""}
+        confirmLabel="Leave waitlist"
+        pendingLabel="Removing…"
+        pending={mutation.isPending}
+        danger
+        onConfirm={() =>
+          removing && mutation.mutate({ slot: removing, leave: true }, { onSuccess: () => setRemoving(null) })
+        }
+      />
+      <ConfirmDialog
+        open={!!declining}
+        onOpenChange={(v) => !v && setDeclining(null)}
+        title="Decline this opening?"
+        description={
+          declining
+            ? `${declining.doctorName} · ${declining.label} goes to the next patient. You stay in the queue for another opening.`
+            : ""
+        }
+        confirmLabel="Decline offer"
+        cancelLabel="Keep it"
+        pendingLabel="Declining…"
+        pending={decline.isPending}
+        onConfirm={() => declining && decline.mutate(declining.id)}
+      />
     </section>
   );
 }

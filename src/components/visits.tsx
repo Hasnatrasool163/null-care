@@ -128,12 +128,12 @@ function VisitTicket({
           variant="outline"
           className="size-9"
           aria-label="Add to calendar"
-          tooltip="Add to calendar (.ics, reminder 1 day before)"
+          tooltip="Downloads a calendar invite (.ics) with the clinic address and a 1-day reminder. Open it to save to Apple, Google, or Outlook Calendar."
           loading={saving}
           onClick={() => {
             setSaving(true);
             downloadCalendar(a)
-              .then(() => toast.success("Calendar file downloaded", { description: "Open it to add the visit and reminder." }))
+              .then(() => toast.success("Calendar invite downloaded", { description: "Open the file to add it to your calendar with a 1-day reminder." }))
               .catch(() => toast.error("Couldn’t download this appointment. Try again."))
               .finally(() => setSaving(false));
           }}

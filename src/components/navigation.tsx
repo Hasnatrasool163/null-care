@@ -25,12 +25,15 @@ import {
   CornerDownLeft,
   LayoutGrid,
   ListChecks,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
-import { Kbd } from "./ui/misc";
+import { Kbd, Monogram, Spinner } from "./ui/misc";
 import { cn } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
-import { ROLE_LABEL, type Role } from "@/shared/schemas/auth";
+import { ROLE_LABEL, type Role, type SessionUser } from "@/shared/schemas/auth";
 
 type Item = readonly [id: string, label: string, icon: typeof MessageCircle, keywords: string, kind: "view" | "action"];
 
@@ -76,16 +79,22 @@ export function useNavigation(handler: Handler) {
 }
 
 export function Navigation({
-  role,
+  user,
+  onLogout,
+  loggingOut,
+  headerMeta,
+  headerActions,
   children,
-  account,
-  status,
 }: {
-  role: Role;
+  user: SessionUser;
+  onLogout: () => void;
+  loggingOut: boolean;
+  headerMeta?: ReactNode;
+  headerActions?: ReactNode;
   children: ReactNode;
-  account: ReactNode;
-  status?: ReactNode;
 }) {
+  const role = user.role;
+  const [collapsed, setCollapsed] = useState(false);
   const handler = useRef<Handler | null>(null);
   const items = options[role] as readonly Item[];
   const [active, setActive] = useState<string>(items[0][0]);
@@ -121,7 +130,7 @@ export function Navigation({
       .every((w) => (label + " " + keywords).toLowerCase().includes(w)),
   );
 
-  function list(where: "rail" | "menu") {
+  function list(where: "rail" | "menu", compact = false) {
     const views = items.filter((i) => i[4] === "view");
     const actions = items.filter((i) => i[4] === "action");
     const row = ([id, label, Icon, , kind]: Item) => {
@@ -130,8 +139,10 @@ export function Navigation({
         <button
           key={id}
           aria-current={on ? "page" : undefined}
+          title={compact ? label : undefined}
           className={cn(
-            "group relative flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-medium transition-colors",
+            "group relative flex min-h-11 w-full items-center rounded-md text-left text-sm font-medium whitespace-nowrap transition-colors",
+            compact ? "justify-center px-0" : "gap-3 px-3",
             on
               ? "bg-card text-foreground shadow-elev-2"
               : "text-foreground/70 hover:bg-card/70 hover:text-foreground",
@@ -141,23 +152,70 @@ export function Navigation({
           {on && (
             <span aria-hidden="true" className="bg-primary absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-full" />
           )}
-          <Icon size={18} className={on ? "text-primary" : "text-muted-foreground group-hover:text-foreground"} />
-          {label}
+          <Icon size={18} className={cn("shrink-0", on ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
+          <span className={compact ? "sr-only" : "truncate"}>{label}</span>
         </button>
       );
     };
     return (
       <div className={cn("space-y-5", where === "menu" && "pb-2")}>
         <div className="space-y-1">
-          <p className="eyebrow px-3 pb-1">Workspace</p>
+          <p className={cn("eyebrow px-3 pb-1", compact && "sr-only")}>Workspace</p>
           {views.map(row)}
         </div>
         {!!actions.length && (
           <div className="space-y-1">
-            <p className="eyebrow px-3 pb-1">Quick actions</p>
+            <p className={cn("eyebrow px-3 pb-1", compact && "sr-only")}>Quick actions</p>
+            {compact && <div aria-hidden="true" className="mx-3 mb-2 border-t" />}
             {actions.map(row)}
           </div>
         )}
+      </div>
+    );
+  }
+
+  function account(compact = false) {
+    const out = (
+      <>
+        {loggingOut ? <Spinner /> : <LogOut size={16} aria-hidden="true" className="shrink-0" />}
+        <span className={compact ? "sr-only" : undefined}>{loggingOut ? "Signing out…" : "Log out"}</span>
+      </>
+    );
+    if (compact)
+      return (
+        <div className="flex flex-col items-center gap-2">
+          <span title={`${user.name} · ${ROLE_LABEL[role]}`}>
+            <Monogram name={user.name} className="bg-ink text-background size-9" />
+          </span>
+          <button
+            type="button"
+            title="Log out"
+            aria-label={loggingOut ? "Signing out…" : "Log out"}
+            disabled={loggingOut}
+            onClick={onLogout}
+            className="hover:bg-destructive/10 hover:text-destructive text-muted-foreground grid size-10 place-items-center rounded-md transition-colors disabled:opacity-50"
+          >
+            {out}
+          </button>
+        </div>
+      );
+    return (
+      <div className="space-y-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Monogram name={user.name} className="bg-ink text-background size-9" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{user.name}</p>
+            <p className="text-muted-foreground truncate text-xs">{ROLE_LABEL[role]}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={loggingOut}
+          onClick={onLogout}
+          className="bg-card hover:border-destructive/40 hover:text-destructive flex h-10 w-full items-center gap-2.5 rounded-md border px-3 text-sm font-medium transition-colors disabled:opacity-50"
+        >
+          {out}
+        </button>
       </div>
     );
   }
@@ -168,24 +226,30 @@ export function Navigation({
       <div className="flex h-dvh overflow-hidden">
         <nav
           aria-label="Workspace"
-          className="bg-sidebar hidden w-64 shrink-0 flex-col border-r lg:flex"
+          className={cn(
+            "bg-sidebar hidden shrink-0 flex-col overflow-hidden border-r transition-[width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] lg:flex",
+            collapsed ? "w-[76px]" : "w-64",
+          )}
         >
-          <div className="flex items-center gap-2.5 px-5 pt-6 pb-7">
-            <BrandLogo className="size-9" />
-            <div className="min-w-0">
-              <p className="font-display text-[19px] leading-none font-medium">{BRAND.name}</p>
-              <p className="text-muted-foreground mt-1 text-xs">Family Clinic · Islamabad</p>
-            </div>
+          <div className={cn("flex h-[76px] shrink-0 items-center gap-2.5", collapsed ? "justify-center px-2" : "px-5")}>
+            <BrandLogo className="size-9 shrink-0" />
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="font-display truncate text-[19px] leading-none font-medium">{BRAND.name}</p>
+                <p className="text-muted-foreground mt-1 truncate text-xs">Family Clinic · Islamabad</p>
+              </div>
+            )}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3">{list("rail")}</div>
-          <div className="m-3 rounded-lg border border-dashed p-3">
-            <p className="eyebrow">Signed in as</p>
-            <p className="mt-1 text-sm font-medium">{ROLE_LABEL[role]}</p>
-            <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-xs">
-              <Kbd>⌘</Kbd>
-              <Kbd>K</Kbd>
-              to jump anywhere
-            </p>
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-2">{list("rail", collapsed)}</div>
+          <div className="shrink-0 border-t p-3">
+            {account(collapsed)}
+            {!collapsed && (
+              <p className="text-muted-foreground mt-3 flex items-center gap-1.5 text-xs">
+                <Kbd>⌘</Kbd>
+                <Kbd>K</Kbd>
+                to jump anywhere
+              </p>
+            )}
           </div>
         </nav>
 
@@ -200,9 +264,20 @@ export function Navigation({
               </DialogTrigger>
               <DialogContent title={BRAND.name} description={ROLE_LABEL[role] + " workspace"}>
                 {list("menu")}
+                <div className="mt-5 border-t pt-4">{account(false)}</div>
               </DialogContent>
             </Dialog>
             <BrandLogo className="size-8 shrink-0 lg:hidden" />
+            <button
+              type="button"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed((c) => !c)}
+              className="bg-card hover:bg-muted text-foreground/80 hidden size-10 shrink-0 place-items-center rounded-md border transition-colors lg:grid"
+            >
+              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </button>
 
             <Dialog
               open={search}
@@ -278,8 +353,20 @@ export function Navigation({
               </DialogContent>
             </Dialog>
 
-            {status && <div className="hidden min-w-0 items-center gap-3 xl:flex">{status}</div>}
-            <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">{account}</div>
+            {headerMeta && <div className="hidden min-w-0 items-center gap-3 xl:flex">{headerMeta}</div>}
+            <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+              {headerActions}
+              <button
+                type="button"
+                aria-label={loggingOut ? "Signing out…" : "Log out"}
+                title="Log out"
+                disabled={loggingOut}
+                onClick={onLogout}
+                className="bg-card hover:border-destructive/40 hover:text-destructive grid size-10 shrink-0 place-items-center rounded-md border transition-colors disabled:opacity-50 lg:hidden"
+              >
+                {loggingOut ? <Spinner /> : <LogOut size={16} aria-hidden="true" />}
+              </button>
+            </div>
           </header>
           {children}
         </div>

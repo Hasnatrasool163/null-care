@@ -1,17 +1,17 @@
 "use client";
-import { useState, useEffect } from "react";
-import { LogOut, WifiOff, KeyRound } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { WifiOff, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Navigation } from "./navigation";
 import { ClinicDate } from "./clinic";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationCenter } from "./notification-center";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/dialog";
-import { Monogram } from "./ui/misc";
 import { api, ApiClientError } from "@/lib/api-client";
 import { unsavedWork, useBeforeUnloadGuard } from "@/lib/unsaved";
-import { ROLE_LABEL, type SessionUser } from "@/shared/schemas/auth";
-import { NotificationCenter } from "./notification-center";
+import type { SessionUser } from "@/shared/schemas/auth";
 
 export function AppShell({
   user,
@@ -21,30 +21,52 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [expired, setExpired] = useState(false);
+  const queryClient = useQueryClient();
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const loggingOutRef = useRef(false);
   useBeforeUnloadGuard();
+
   useEffect(() => {
     const channel =
       typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("shifacare-session") : null;
-    if (channel) channel.onmessage = () => setExpired(true);
-    async function validate() {
-      if (document.hidden || !navigator.onLine) return;
+    channelRef.current = channel;
+    if (channel) {
+      channel.onmessage = (e) => {
+        if (loggingOutRef.current) return;
+        if (e.data === "logout" || e.data === "login") {
+          queryClient.clear();
+          setExpired(true);
+        }
+      };
+    }
+    async function validate(force = false) {
+      if (loggingOutRef.current || (!force && document.hidden) || !navigator.onLine) return;
       try {
         const current = await api<SessionUser>("/api/auth/me");
-        if (current.id !== user.id || current.role !== user.role) setExpired(true);
+        if (current.id !== user.id || current.role !== user.role) {
+          queryClient.clear();
+          setExpired(true);
+        }
       } catch (e) {
-        if (e instanceof ApiClientError && e.status === 401) setExpired(true);
+        if (e instanceof ApiClientError && e.status === 401) {
+          queryClient.clear();
+          setExpired(true);
+        }
       }
     }
-    const timer = setInterval(validate, 60000);
-    window.addEventListener("pageshow", validate);
-    document.addEventListener("visibilitychange", validate);
+    const onPageShow = (e: PageTransitionEvent) => void validate(e.persisted);
+    const onVisibility = () => void validate();
+    const timer = setInterval(() => void validate(), 60000);
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       clearInterval(timer);
       channel?.close();
-      window.removeEventListener("pageshow", validate);
-      document.removeEventListener("visibilitychange", validate);
+      channelRef.current = null;
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [user.id, user.role]);
+  }, [user.id, user.role, queryClient]);
 
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<string[] | null>(null);
@@ -61,22 +83,22 @@ export function AppShell({
   }, []);
 
   async function logout() {
+    loggingOutRef.current = true;
     setBusy(true);
     try {
       await api("/api/auth/logout", { method: "POST" });
-      if (typeof BroadcastChannel !== "undefined") {
-        const channel = new BroadcastChannel("shifacare-session");
-        channel.postMessage("logout");
-        channel.close();
-      }
+      queryClient.clear();
+      channelRef.current?.postMessage("logout");
       location.replace("/login");
     } catch {
+      loggingOutRef.current = false;
       toast.error("Couldn’t log out. Check your connection and try again.");
       setBusy(false);
       setAsking(null);
     }
   }
 
+  /** Log out straight away, unless something unsent would be lost: then ask first. */
   function requestLogout() {
     const pending = unsavedWork();
     if (pending.length) setAsking(pending);
@@ -102,45 +124,16 @@ export function AppShell({
       </main>
     );
 
-  const first = user.name.split(" ")[0];
   return (
     <Navigation
-      role={user.role}
-      status={<ClinicDate />}
-      account={
+      user={user}
+      onLogout={requestLogout}
+      loggingOut={busy}
+      headerMeta={<ClinicDate />}
+      headerActions={
         <>
-          <ThemeToggle />
           <NotificationCenter role={user.role} />
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Monogram name={user.name} className="bg-ink text-background hidden size-9 sm:grid" />
-            <div className="hidden min-w-0 leading-tight sm:block">
-              <p className="truncate text-sm font-medium">{user.name}</p>
-              <p className="text-muted-foreground text-xs">{ROLE_LABEL[user.role]}</p>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            className="px-3"
-            loading={busy && !asking}
-            aria-label="Log out"
-            tooltip={false}
-            onClick={requestLogout}
-          >
-            {!busy && <LogOut size={16} aria-hidden="true" />}
-            <span className="hidden sm:inline">Log out</span>
-          </Button>
-          <ConfirmDialog
-            open={!!asking}
-            onOpenChange={(v) => !v && setAsking(null)}
-            title={`Log out, ${first}?`}
-            description={`You have unsent work: ${asking?.join(", ")}. It will be lost if you log out now.`}
-            confirmLabel="Log out anyway"
-            pendingLabel="Logging out…"
-            cancelLabel="Stay signed in"
-            pending={busy}
-            danger
-            onConfirm={() => void logout()}
-          />
+          <ThemeToggle />
         </>
       }
     >
@@ -156,6 +149,18 @@ export function AppShell({
       <main className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 flex-col overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         {children}
       </main>
+      <ConfirmDialog
+        open={!!asking}
+        onOpenChange={(v) => !v && setAsking(null)}
+        title={`Log out, ${user.name.split(" ")[0]}?`}
+        description={`You have unsent work: ${asking?.join(", ")}. It will be lost if you log out now.`}
+        confirmLabel="Log out anyway"
+        pendingLabel="Logging out…"
+        cancelLabel="Stay signed in"
+        pending={busy}
+        danger
+        onConfirm={() => void logout()}
+      />
     </Navigation>
   );
 }
