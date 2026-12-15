@@ -127,6 +127,23 @@ function isKeyError(e: unknown): boolean {
   );
 }
 
+const clients = new Map<string, OpenAI>();
+
+function getClient(baseURL: string, apiKey: string, timeoutMs: number): OpenAI {
+  const key = `${baseURL}|${apiKey}|${timeoutMs}`;
+  let client = clients.get(key);
+  if (!client) {
+    client = new OpenAI({
+      apiKey,
+      baseURL,
+      maxRetries: 0,
+      timeout: timeoutMs,
+    });
+    clients.set(key, client);
+  }
+  return client;
+}
+
 async function callOne(
   p: Provider,
   apiKey: string,
@@ -134,12 +151,7 @@ async function callOne(
   messages: ChatMessage[],
   o: ChatOptions,
 ): Promise<string> {
-  const client = new OpenAI({
-    apiKey,
-    baseURL: p.baseURL,
-    maxRetries: 0,
-    timeout: o.timeoutMs ?? 30_000,
-  });
+  const client = getClient(p.baseURL, apiKey, o.timeoutMs ?? 30_000);
   const base = {
     model,
     messages,

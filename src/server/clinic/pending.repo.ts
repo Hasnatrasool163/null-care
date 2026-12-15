@@ -51,16 +51,19 @@ export async function createPending(input: {
       "UPDATE pending_actions SET status = 'SUPERSEDED' WHERE user_id = $1 AND status = 'PENDING'",
       [input.userId],
     );
-    const { rows } = await c.query<{ expires_at: Date }>(
+    const expiresAt = new Date(Date.now() + PENDING_MINUTES * 60_000);
+    const card = input.buildCard(id, expiresAt.toISOString());
+    await c.query(
       `INSERT INTO pending_actions (id, user_id, kind, payload, expires_at)
-       VALUES ($1, $2, $3, '{}'::jsonb, now() + ($4 || ' minutes')::interval) RETURNING expires_at`,
-      [id, input.userId, input.kind, String(PENDING_MINUTES)],
+       VALUES ($1, $2, $3, $4::jsonb, $5)`,
+      [
+        id,
+        input.userId,
+        input.kind,
+        JSON.stringify({ ...input.payload, card }),
+        expiresAt.toISOString(),
+      ],
     );
-    const card = input.buildCard(id, new Date(rows[0].expires_at).toISOString());
-    await c.query("UPDATE pending_actions SET payload = $2 WHERE id = $1", [
-      id,
-      JSON.stringify({ ...input.payload, card }),
-    ]);
     await c.query("COMMIT");
     return card;
   } catch (e) {
