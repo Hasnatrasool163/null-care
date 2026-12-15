@@ -228,7 +228,7 @@ export function Landing({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Check size={15} className="text-primary" />
-                  .ics calendar export
+                  Calendar invite (.ics) & reminder
                 </span>
               </div>
             </div>

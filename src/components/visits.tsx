@@ -11,6 +11,7 @@ import {
 import { useSyncExternalStore } from "react";
 import { Offers } from "./waitlist";
 import { toast } from "sonner";
+import { Tooltip } from "@/components/ui/tooltip";
 import { downloadCalendar } from "@/lib/clinic-api";
 import {
   DoctorsSkeleton,
@@ -84,18 +85,25 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
             <X size={14} />
             Cancel
           </button>
-          <button
-            className="action px-2"
-            title="Add to calendar"
-            aria-label="Add to calendar"
-            onClick={() =>
-              downloadCalendar(a).catch(() =>
-                toast.error("Couldn’t download this appointment."),
-              )
-            }
-          >
-            <CalendarPlus size={17} /> Add to calendar
-          </button>
+          <Tooltip content="Downloads a calendar invite (.ics) with the clinic address and a 1-day reminder. Open it to save to Apple, Google, or Outlook Calendar.">
+            <button
+              className="action px-2"
+              aria-label="Add to calendar"
+              onClick={() =>
+                downloadCalendar(a)
+                  .then(() =>
+                    toast.success(
+                      "Calendar invite downloaded — open the file to add it to your calendar with a 1-day reminder.",
+                    ),
+                  )
+                  .catch(() =>
+                    toast.error("Couldn’t download this appointment."),
+                  )
+              }
+            >
+              <CalendarPlus size={17} /> Add to calendar
+            </button>
+          </Tooltip>
         </div>
       </div>
     );
