@@ -20,7 +20,7 @@ AI-powered appointment booking, rescheduling, and schedule management assistant 
 - ⚡ **Live Streaming Status & Confirmation Cards**: Streams real-time progress updates (e.g., *"Checking Dr. Nadia's availability on Friday 18 December 2026..."*) and renders a structured **Confirmation Card** (Current vs. New details) — nothing is saved until the patient clicks **Confirm** or replies *"yes"* / *"haan"*.
 - 🧭 **Structured "Understood as" Chips**: Displays the resolved doctor, date, time, and retained time directly on replies with zero extra AI calls.
 - 📋 **Booking Without Chat**: Book or change appointments directly from *My appointments* without using chat (plus quick shortcuts that prefill chat), with full review-and-confirm safety before saving.
-- ⏳ **Slot Waitlist**: Join or leave a waitlist for taken slots; *My appointments* surfaces openings as they free up (booking or moving still requires confirmation, and Reset clears the waitlist).
+- ⏳ **Slot Waitlist with Reserved Offers**: Join or leave a first-come-first-served waitlist for an exact taken slot. When it frees up, the next patient gets a 10-minute reserved offer to accept (through the usual confirmation) or decline; declines and expiries roll over to the next request. Reception manages all requests, doctors see demand for their own slots, and in-app notifications keep each role informed. Reset clears the waitlist.
 - 🛡️ **DB-Enforced Double-Booking Prevention**: PostgreSQL partial unique index on `(doctor_id, appt_date, appt_time) WHERE status = 'BOOKED'` prevents concurrent double-bookings; rejected or taken slots automatically return up to 4 nearest free alternative slot buttons.
 - 🚨 **Deterministic Safety & Privacy Guards**:
   - **Emergency Detection**: Chest pain, breathing difficulty, severe bleeding, etc. immediately instruct the patient to call **1122** (`tel:1122`) or visit the nearest emergency department — no booking created, zero AI quota spent.
@@ -32,6 +32,8 @@ AI-powered appointment booking, rescheduling, and schedule management assistant 
   - **Day Schedule View**: Visual per-doctor 30-minute slot grid showing free vs. booked slots so freed times are immediately visible.
   - **Reset Demo Data**: One-click transactional reset restoring the exact 3 seeded appointments and clearing chats/logs in under 2 seconds.
 - 👨‍⚕️ **Doctor Schedule View (`/schedule`)**: Read-only view of each doctor's own appointments grouped by date.
+- ⏳ **Complete in-app Waitlist**: Patients join an exact booked slot, review a visible checklist and active requests, and get a single 10-minute reserved offer in the notification center when an opening occurs. Acceptance uses the ordinary appointment confirmation card. Decline, expiry, and another booking advance the FIFO queue. Reception sees and manages clinic-wide requests; doctors see their own schedule's demand. Slot holds, offer history, notifications, and reset behavior are database-backed.
+- 🔔 **In-app notifications**: A role-aware notification center shows patient offers and status changes, plus new requests and offer activity to reception and the assigned doctor. The feed refreshes while the app is open; no external email or push service is used.
 - 📅 **Add to Calendar (`.ics`)**: One-click RFC 5545 calendar download with `Asia/Karachi` timezone and a 1-day `VALARM` reminder.
 - 🎙️ **Voice Dictation & Responsive UI**: Optional English dictation in the composer (requires microphone permission and may send audio to the browser’s speech service), editable transcripts, mobile-friendly tabbed layout down to `360px`, and accessible `aria-live` status updates.
 
@@ -159,12 +161,17 @@ Use a disposable PostgreSQL database with the default clinic date. The browser s
 - **Known Limitations**:
   - Free-tier AI provider rate limits and cold starts can cause occasional latency on the first request; deterministic guards handle emergency, privacy, and yes/no confirmations with zero AI calls.
   - Clinic clock is fixed to `2026-12-15 09:00` by design for deterministic evaluation.
-  - Waitlist offers refresh while the app is open and do not reserve slots or send push notifications.
+  - In-app notifications update while the app is open (15-second polling); they are not delivered while the user is signed out or the app is closed.
 
 ---
 
 ## 🚦 Lighthouse Testing
 
 Audited in Chrome DevTools Lighthouse on `http://localhost:3000/` with **100/100** across **Performance**, **Accessibility**, **Best Practices**, and **SEO** (plus **2/2** Agentic Browsing).
+
+## 🗄️ Database migrations
+
+Run `npm run db:migrate` before starting the app. Migrations 005 and 006 add optional chat metadata; migration 007 adds the waitlist offer and in-app notification lifecycle. Existing conversations remain readable.
+
 
 ![Lighthouse Audit Report](docs/lighthouse-report.jpg)

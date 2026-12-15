@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Navigation } from "./navigation";
 import { ClinicDate } from "./clinic";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationCenter } from "./notification-center";
 import { Button } from "./ui/button";
 import { ConfirmDialog } from "./ui/dialog";
 import { api, ApiClientError } from "@/lib/api-client";
@@ -129,7 +130,12 @@ export function AppShell({
       onLogout={requestLogout}
       loggingOut={busy}
       headerMeta={<ClinicDate />}
-      headerActions={<ThemeToggle />}
+      headerActions={
+        <>
+          <NotificationCenter role={user.role} />
+          <ThemeToggle />
+        </>
+      }
     >
       {offline && (
         <div

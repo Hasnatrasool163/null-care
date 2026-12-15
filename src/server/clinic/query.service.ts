@@ -5,6 +5,8 @@ import { Errors } from "../http";
 import { clinicToday, isPast, weekdayOf } from "./clock";
 import * as repo from "./clinic.repo";
 import { fromMinutes, slotGrid, toMinutes } from "./rules";
+import { query } from "../db";
+import { processExpiredWaitlistOffers } from "./waitlist";
 
 /** Slot grid + free/booked for one doctor and day. Patient names only for RECEPTION. */
 export async function getSlots(
@@ -21,13 +23,25 @@ export async function getSlots(
   if (closedReason) return { doctor, date, closedReason, slots: [] };
 
   const withNames = viewer.role === "RECEPTION";
+  await processExpiredWaitlistOffers();
   const booked = withNames
     ? await repo.bookedSlotsWithPatients(doctor.id, date)
     : new Map([...(await repo.takenTimes(doctor.id, date))].map((t) => [t, ""]));
+  const reservedRows = await query<{ time: string }>(
+    `SELECT to_char(appt_time,'HH24:MI') AS time FROM waitlist_offers
+     WHERE doctor_id=$1 AND appt_date=$2 AND status='OFFERED' AND expires_at>now()`,
+    [doctor.id, date],
+  );
+  const reserved = new Set(reservedRows.map((r) => r.time));
   const slots = slotGrid(doctor).map((time) => {
     const taken = booked.has(time);
-    const free = !taken && !isPast(date, time);
-    return withNames && taken ? { time, free, patientName: booked.get(time) } : { time, free };
+    const onHold = reserved.has(time);
+    const free = !taken && !onHold && !isPast(date, time);
+    return withNames && taken
+      ? { time, free, patientName: booked.get(time) }
+      : onHold
+        ? { time, free, reserved: true }
+        : { time, free };
   });
   return { doctor, date, slots };
 }

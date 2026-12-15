@@ -48,6 +48,19 @@ export type SlotOption = {
   label: string; // "Fri 18 Dec 2026, 11:30"
   action?: "BOOK" | "RESCHEDULE";
 };
+export type WaitlistEntry = SlotOption & {
+  id: string;
+  status: "ACTIVE" | "OFFERED" | "FULFILLED" | "CANCELLED" | "EXPIRED";
+  createdAt: string;
+  offerId?: string;
+  offerExpiresAt?: string;
+};
+export type WaitlistOffer = SlotOption & {
+  id: string;
+  waitlistId: string;
+  expiresAt: string;
+  createdAt: string;
+};
 export type ConfirmationCard = {
   pendingId: string;
   kind: "BOOK" | "RESCHEDULE" | "CANCEL";
@@ -100,7 +113,7 @@ export type SlotsResponse = {
   doctor: Doctor;
   date: string;
   closedReason?: ReasonCode;
-  slots: { time: string; free: boolean; patientName?: string }[]; // patientName only for RECEPTION
+  slots: { time: string; free: boolean; reserved?: boolean; patientName?: string }[]; // patientName only for RECEPTION
 };
 
 // Result of propose / confirm / decline
@@ -129,6 +142,7 @@ export const proposeRequestSchema = z.object({
   time: hhmm.optional(),
   reason: z.string().max(200).optional(),
   bookedFor: z.string().max(100).optional(),
+  waitlistOfferId: z.string().uuid().optional(),
 });
 export type ProposeRequest = z.infer<typeof proposeRequestSchema>;
 

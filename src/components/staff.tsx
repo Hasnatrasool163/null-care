@@ -27,6 +27,7 @@ import { Dialog, DialogTrigger, DialogContent, ConfirmDialog } from "./ui/dialog
 import { Button } from "./ui/button";
 import { LiveDot, Monogram, Spinner } from "./ui/misc";
 import { Retry, useClinic, useVisits, longDate } from "./clinic";
+import { WaitlistAdmin } from "./waitlist-admin";
 import {
   DoctorBodySkeleton,
   HistorySkeleton,
@@ -331,7 +332,7 @@ function SlotColumn({
                         : "bg-primary text-primary-foreground shadow-elev-1",
                     )}
                   >
-                    <span className="min-w-0 font-medium">{s.patientName ?? "Booked"}</span>
+                    <span className="min-w-0 font-medium">{s.patientName ?? (s.reserved ? "Waitlist offer reserved" : "Booked")}</span>
                     {past && <span className="text-xs opacity-80">Past</span>}
                   </div>
                 ) : past ? (
@@ -801,8 +802,10 @@ function Agenda({
 export function Staff({ doctor }: { doctor?: string }) {
   const [day, setDay] = useState(false);
   const [today, setToday] = useState(false);
+  const [showWaitlist, setShowWaitlist] = useState(false);
   useNavigation((action) => {
     if (action === "reset") return document.getElementById("reset-demo")?.click();
+    setShowWaitlist(action === "waitlist");
     setDay(action === "day");
     setToday(action === "today");
     document.querySelector("main")?.scrollTo(0, 0);
@@ -819,6 +822,7 @@ export function Staff({ doctor }: { doctor?: string }) {
     visits.refetch();
   };
 
+  if (showWaitlist) return <WaitlistAdmin role={doctor ? "DOCTOR" : "RECEPTION"} />;
   return (
     <div className="space-y-6 pb-8">
       <header className="flex flex-wrap items-end justify-between gap-4 pt-1">

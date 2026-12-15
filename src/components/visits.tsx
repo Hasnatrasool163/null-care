@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { Offers } from "./waitlist";
+import { WaitlistPanel } from "./waitlist";
 import { toast } from "sonner";
 import { downloadCalendar } from "@/lib/clinic-api";
 import {
@@ -254,7 +254,7 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
         )}
       </section>
 
-      <Offers ask={ask} />
+      <WaitlistPanel ask={ask} />
 
       <section id="doctors" aria-labelledby="doctors-title" className="surface scroll-mt-4 p-4 sm:p-5">
         <div className="flex items-end justify-between gap-2">

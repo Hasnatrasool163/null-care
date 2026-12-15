@@ -2,7 +2,7 @@
 import { WaitButton } from "./waitlist";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, CalendarClock, CalendarX2 } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, CalendarClock, CalendarX2, Hourglass } from "lucide-react";
 import { Dialog, DialogContent } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Monogram } from "./ui/misc";
@@ -16,6 +16,7 @@ export type Picker = {
   doctorId?: string;
   visit?: Appointment;
   option?: SlotOption;
+  waitlistOfferId?: string;
 };
 
 function shift(date: string, days: number) {
@@ -81,7 +82,9 @@ export function VisitPicker({
     selected !== action.visit || choice !== action.doctorId || day !== (action.option?.date ?? "");
 
   const title = option
-    ? "Review available time"
+    ? action.waitlistOfferId
+      ? "Your reserved opening"
+      : "Review available time"
     : booking
       ? "Book a visit"
       : cancel
@@ -102,6 +105,7 @@ export function VisitPicker({
       ? slots.data.slots.filter(
           (s) =>
             !s.free &&
+            !s.reserved &&
             date + s.time > info.today + info.nowTime &&
             !upcoming.some((a) => a.doctorId === doctorId && a.date === date && a.time === s.time),
         )
@@ -144,8 +148,14 @@ export function VisitPicker({
                 </p>
               </div>
             </div>
-            {!!matches?.length && <p className="eyebrow mt-1">Use it for an existing visit</p>}
-            {matches?.map((a) => (
+            {action.waitlistOfferId && (
+              <p className="bg-sun-soft text-sun-foreground flex items-start gap-2 rounded-lg p-3 text-sm">
+                <Hourglass size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                This opening is held for you while you review it. Accepting shows the usual confirmation.
+              </p>
+            )}
+            {!!matches?.length && !action.waitlistOfferId && <p className="eyebrow mt-1">Use it for an existing visit</p>}
+            {!action.waitlistOfferId && matches?.map((a) => (
               <Button
                 variant="outline"
                 className="h-auto justify-start py-3 text-left whitespace-normal"
@@ -166,10 +176,11 @@ export function VisitPicker({
                   doctorId: option.doctorId,
                   date: option.date,
                   time: option.time,
+                  waitlistOfferId: action.waitlistOfferId,
                 })
               }
             >
-              Book as a new visit
+              {action.waitlistOfferId ? "Accept reserved offer" : "Book as a new visit"}
             </Button>
           </div>
         ) : !booking && !selected ? (
@@ -311,7 +322,7 @@ export function VisitPicker({
                   {slots.data.slots.map((s) => {
                     const current = selected?.date === date && selected.time === s.time;
                     const past = date + s.time <= info.today + info.nowTime;
-                    const note = s.free ? null : current ? "Current" : past ? "Past" : "Taken";
+                    const note = s.free ? null : current ? "Current" : past ? "Past" : s.reserved ? "Held" : "Taken";
                     return (
                       <button
                         key={s.time}

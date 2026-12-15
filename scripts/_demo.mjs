@@ -132,6 +132,7 @@ export async function resetDemoData(c) {
     DELETE FROM appointments;
     DELETE FROM chat_messages;
     DELETE FROM pending_actions;
+    DELETE FROM notifications;
     DELETE FROM waitlist;
 
     INSERT INTO appointments (doctor_id, patient_id, appt_date, appt_time, reason, booked_for)

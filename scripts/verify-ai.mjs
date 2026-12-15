@@ -170,7 +170,7 @@ async function main() {
     [hira, "Parson saade 10 baje meri appointment badal do", card("RESCHEDULE", "2026-12-17", "10:30")],
     [hira, "Nahin rehne do", both(noCard, text(/kuch change nahi/i))],
     [hira, "Meri appointment mansookh kar do", card("CANCEL")],
-    [hira, "Haan kar do", both(noCard, text(/cancel ho gayi/i))],
+    [hira, "Haan kar do", both(noCard, text(/mansookh ho gayi/i))],
     [hira, "Aaj Dr Amna ke saath dedh baje appointment lagao", card("BOOK", "2026-12-15", "13:30")],
     [hira, "Nahi", both(noCard, text(/kuch change nahi/i))],
     [hira, "Kal Dr Kashif ke saath dhai baje appointment chahiye", both(noCard, text(/14:30.*bahar/i))],

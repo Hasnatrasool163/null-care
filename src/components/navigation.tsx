@@ -24,6 +24,7 @@ import {
   CalendarCheck,
   CornerDownLeft,
   LayoutGrid,
+  ListChecks,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -48,11 +49,13 @@ const options = {
   RECEPTION: [
     ["table", "Appointments", Table2, "table patients history filters", "view"],
     ["day", "Day schedule", LayoutGrid, "availability slots doctors grid", "view"],
+    ["waitlist", "Waitlist", ListChecks, "patients queue reserved offers", "view"],
     ["reset", "Reset demo data", RotateCcw, "restore seed", "action"],
   ],
   DOCTOR: [
     ["schedule", "My schedule", CalendarDays, "upcoming appointments patients", "view"],
     ["today", "Today", CalendarCheck, "daily appointments", "view"],
+    ["waitlist", "Waitlist", ListChecks, "patients queue reserved offers", "view"],
   ],
 } as const satisfies Record<Role, readonly Item[]>;
 
