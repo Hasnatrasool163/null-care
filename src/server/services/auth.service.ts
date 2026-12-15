@@ -1,7 +1,7 @@
 import "server-only";
 import { userRepo } from "../repositories/user.repo";
 import { hashPassword, verifyPassword } from "../auth/password";
-import { createSession, destroySession, readSession } from "../auth/session";
+import { createSession, destroySession } from "../auth/session";
 import { ApiError, checkRateLimit, Errors } from "../http";
 import type {
   ChangePasswordInput,
@@ -19,7 +19,7 @@ const signInFailed = () =>
 
 export const authService = {
   async login(input: LoginInput) {
-    await checkRateLimit(`login:email:${input.email.toLowerCase()}`, 10, 60_000);
+    await checkRateLimit(`login:email:${input.email.toLowerCase()}`, 30, 60_000);
 
     const found = await userRepo.findWithHashByEmail(input.email);
     if (!found || !(await verifyPassword(input.password, found.passwordHash))) {
@@ -31,10 +31,8 @@ export const authService = {
     return found.user;
   },
 
-  /** Revokes all sessions of the user (bumps session_version) and clears this cookie. */
+  /** Clears this browser's cookie only (other devices stay signed in; session_version is untouched). */
   async logout() {
-    const sess = await readSession();
-    if (sess) await userRepo.bumpSession(sess.userId);
     await destroySession();
   },
 

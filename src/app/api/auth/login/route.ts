@@ -3,6 +3,6 @@ import { loginSchema } from "@/shared/schemas/auth";
 import { authService } from "@/server/services/auth.service";
 
 export const POST = publicRoute(
-  { body: loginSchema, rateLimit: { max: 10, windowMs: 60_000 } },
+  { body: loginSchema, rateLimit: { max: 60, windowMs: 60_000 } },
   async ({ body }) => authService.login(body),
 );

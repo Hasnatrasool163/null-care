@@ -15,6 +15,7 @@
     "seed:reset-demo": "node scripts/reset-demo.mjs",
     "db:reset": "node scripts/reset.mjs",
     "verify": "node scripts/verify.mjs",
+    "verify:ai": "node scripts/verify-ai.mjs",
     "db:setup": "node scripts/migrate.mjs && node scripts/seed.mjs",
     "typecheck": "tsc --noEmit",
     "check": "tsc --noEmit && eslint && next build",

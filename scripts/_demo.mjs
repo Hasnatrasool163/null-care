@@ -51,10 +51,13 @@ export const DEMO_APPOINTMENTS = [
   { patient: "rabia@shifacare.example", doctor: "Dr. Amna Farooq", date: "2026-12-17", time: "11:00", reason: "Child check-up", bookedFor: "Child" },
 ];
 
+let cachedHash;
+const demoPasswordHash = () => (cachedHash ??= bcrypt.hash(DEMO_PASSWORD, 10));
+
 /** Upserts users + doctors (never deletes them). `c` is a pg Client or PoolClient. */
 export async function upsertUsersAndDoctors(c) {
-  const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
-  // Few round trips (hosted DB): one statement per table via unnest.
+  const hash = await demoPasswordHash();
+  // Few round trips (hosted DB): one statement per table.
   await c.query(
     `INSERT INTO users (name, email, password_hash, role, is_active)
      SELECT n, e, $3, r, true FROM unnest($1::text[], $2::text[], $4::text[]) AS t(n, e, r)
@@ -68,51 +71,80 @@ export async function upsertUsersAndDoctors(c) {
       DEMO_USERS.map((u) => u.role),
     ],
   );
-  // working_days is an array, so doctors are upserted one by one (3 rows, one statement each,
-  // sent without waiting between them).
-  await Promise.all(
-    DEMO_DOCTORS.map((d) =>
-      c.query(
-        `INSERT INTO doctors (id, name, speciality, working_days, start_time, end_time, user_id)
-         VALUES ($1, $2, $3, $4, $5, $6, (SELECT id FROM users WHERE lower(email) = $7))
-         ON CONFLICT (id) DO UPDATE
-           SET name = EXCLUDED.name, speciality = EXCLUDED.speciality,
-               working_days = EXCLUDED.working_days, start_time = EXCLUDED.start_time,
-               end_time = EXCLUDED.end_time, user_id = EXCLUDED.user_id`,
-        [d.id, d.name, d.speciality, d.workingDays, d.start, d.end, d.email],
+  await c.query(
+    `INSERT INTO doctors (id, name, speciality, working_days, start_time, end_time, user_id)
+     SELECT d.id, d.name, d.speciality, d.working_days, d.start_time, d.end_time,
+            (SELECT id FROM users WHERE lower(email) = d.email)
+     FROM jsonb_to_recordset($1::jsonb)
+          AS d(id uuid, name text, speciality text, working_days int[], start_time time, end_time time, email text)
+     ON CONFLICT (id) DO UPDATE
+       SET name = EXCLUDED.name, speciality = EXCLUDED.speciality,
+           working_days = EXCLUDED.working_days, start_time = EXCLUDED.start_time,
+           end_time = EXCLUDED.end_time, user_id = EXCLUDED.user_id`,
+    [
+      JSON.stringify(
+        DEMO_DOCTORS.map((d) => ({
+          id: d.id,
+          name: d.name,
+          speciality: d.speciality,
+          working_days: d.workingDays,
+          start_time: d.start,
+          end_time: d.end,
+          email: d.email,
+        })),
       ),
-    ),
+    ],
   );
 }
 
-/** Deletes ONLY clinic transactional rows and restores the 3 seed appointments. One transaction. */
+const lit = (v) => (v === null || v === undefined ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
+
+/** Deletes ONLY clinic transactional rows and restores the 3 seed appointments. One transaction, one round trip. */
 export async function resetDemoData(c) {
-  await c.query("BEGIN");
+  const hash = await demoPasswordHash();
+  const userValues = DEMO_USERS.map(
+    (u) => `(${lit(u.name)}, ${lit(u.email)}, ${lit(hash)}, ${lit(u.role)}, true)`,
+  ).join(", ");
+  const docValues = DEMO_DOCTORS.map(
+    (d) =>
+      `(${lit(d.id)}::uuid, ${lit(d.name)}, ${lit(d.speciality)}, ARRAY[${d.workingDays.join(",")}]::int[], ${lit(d.start)}::time, ${lit(d.end)}::time, (SELECT id FROM users WHERE lower(email) = ${lit(d.email)}))`,
+  ).join(", ");
+  const apptValues = DEMO_APPOINTMENTS.map(
+    (a) => `(${lit(a.doctor)}, ${lit(a.patient)}, ${lit(a.date)}::date, ${lit(a.time)}::time, ${lit(a.reason)}, ${lit(a.bookedFor)})`,
+  ).join(", ");
+
+  const sql = `
+    BEGIN;
+    INSERT INTO users (name, email, password_hash, role, is_active)
+    VALUES ${userValues}
+    ON CONFLICT (lower(email)) DO UPDATE
+      SET name = EXCLUDED.name, role = EXCLUDED.role,
+          password_hash = EXCLUDED.password_hash, is_active = true;
+
+    INSERT INTO doctors (id, name, speciality, working_days, start_time, end_time, user_id)
+    VALUES ${docValues}
+    ON CONFLICT (id) DO UPDATE
+      SET name = EXCLUDED.name, speciality = EXCLUDED.speciality,
+          working_days = EXCLUDED.working_days, start_time = EXCLUDED.start_time,
+          end_time = EXCLUDED.end_time, user_id = EXCLUDED.user_id;
+
+    DELETE FROM change_log;
+    DELETE FROM appointments;
+    DELETE FROM chat_messages;
+    DELETE FROM pending_actions;
+    DELETE FROM waitlist;
+
+    INSERT INTO appointments (doctor_id, patient_id, appt_date, appt_time, reason, booked_for)
+    SELECT d.id, u.id, t.d, t.tm, t.reason, t.bf
+    FROM (VALUES ${apptValues}) AS t(doc, pat, d, tm, reason, bf)
+    JOIN doctors d ON d.name = t.doc
+    JOIN users u ON lower(u.email) = t.pat;
+    COMMIT;
+  `;
   try {
-    await upsertUsersAndDoctors(c);
-    await c.query(
-      `DELETE FROM change_log; DELETE FROM appointments; DELETE FROM chat_messages;
-       DELETE FROM pending_actions; DELETE FROM waitlist;`,
-    );
-    await c.query(
-      `INSERT INTO appointments (doctor_id, patient_id, appt_date, appt_time, reason, booked_for)
-       SELECT d.id, u.id, t.d::date, t.tm::time, t.reason, t.bf
-       FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
-            AS t(doc, pat, d, tm, reason, bf)
-       JOIN doctors d ON d.name = t.doc
-       JOIN users u ON lower(u.email) = t.pat`,
-      [
-        DEMO_APPOINTMENTS.map((a) => a.doctor),
-        DEMO_APPOINTMENTS.map((a) => a.patient),
-        DEMO_APPOINTMENTS.map((a) => a.date),
-        DEMO_APPOINTMENTS.map((a) => a.time),
-        DEMO_APPOINTMENTS.map((a) => a.reason),
-        DEMO_APPOINTMENTS.map((a) => a.bookedFor),
-      ],
-    );
-    await c.query("COMMIT");
+    await c.query(sql);
   } catch (e) {
-    await c.query("ROLLBACK");
+    await c.query("ROLLBACK").catch(() => {});
     throw e;
   }
 }
