@@ -59,18 +59,50 @@ export async function doctorsBySpeciality(s: "GENERAL" | "DENTIST" | "PAEDIATRIC
 }
 
 // ---------- appointments ----------
+const short = (d: string, t: string) => `${dateLabel(d).replace(/ \d{4}$/, "")} ${t}`;
+const byWho = (r: Role) => (r === "PATIENT" ? "patient" : r === "RECEPTION" ? "reception" : "doctor");
+function formatChangeLabel(
+  action: ChangeLogEntry["action"],
+  oldDate: string | null,
+  oldTime: string | null,
+  byRole: Role,
+): string {
+  const who = byWho(byRole);
+  if (action === "CREATED") return `Booked by ${who}`;
+  if (action === "CANCELLED") return `Cancelled by ${who}`;
+  return `Rescheduled from ${short(oldDate!, oldTime!)} by ${who}`;
+}
+
 const APPT_SELECT = `SELECT a.id, a.doctor_id, d.name AS doctor_name, d.speciality, a.patient_id, u.name AS patient_name,
-  a.appt_date AS date, to_char(a.appt_time, 'HH24:MI') AS time, a.status, a.reason, a.booked_for, a.created_at
-  FROM appointments a JOIN doctors d ON d.id = a.doctor_id JOIN users u ON u.id = a.patient_id`;
+  a.appt_date AS date, to_char(a.appt_time, 'HH24:MI') AS time, a.status, a.reason, a.booked_for, a.created_at,
+  cl.action AS cl_action, cl.old_date AS cl_old_date, cl.old_time AS cl_old_time, cl.by_role AS cl_by_role
+  FROM appointments a
+  JOIN doctors d ON d.id = a.doctor_id
+  JOIN users u ON u.id = a.patient_id
+  LEFT JOIN LATERAL (
+    SELECT action, old_date, to_char(old_time, 'HH24:MI') AS old_time, by_role
+    FROM change_log
+    WHERE appointment_id = a.id
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1
+  ) cl ON true`;
 type ApptRow = {
   id: string; doctor_id: string; doctor_name: string; speciality: string; patient_id: string; patient_name: string;
   date: string; time: string; status: "BOOKED" | "CANCELLED"; reason: string | null; booked_for: string | null;
   created_at: Date;
+  cl_action: ChangeLogEntry["action"] | null;
+  cl_old_date: string | null;
+  cl_old_time: string | null;
+  cl_by_role: Role | null;
 };
 const toAppt = (r: ApptRow): Appointment => ({
   id: r.id, doctorId: r.doctor_id, doctorName: r.doctor_name, speciality: r.speciality,
   patientId: r.patient_id, patientName: r.patient_name, date: r.date, time: r.time,
   dateLabel: dateLabel(r.date), status: r.status, reason: r.reason, bookedFor: r.booked_for,
+  latestChange:
+    r.cl_action && r.cl_by_role
+      ? formatChangeLabel(r.cl_action, r.cl_old_date, r.cl_old_time, r.cl_by_role)
+      : null,
   createdAt: new Date(r.created_at).toISOString(),
 });
 const ORDER = "ORDER BY a.appt_date, a.appt_time, d.name";
@@ -180,8 +212,6 @@ type LogRow = {
   old_time: string | null; new_date: string | null; new_time: string | null; by_name: string | null;
   by_role: Role; created_at: Date;
 };
-const short = (d: string, t: string) => `${dateLabel(d).replace(/ \d{4}$/, "")} ${t}`;
-const byWho = (r: Role) => (r === "PATIENT" ? "patient" : r === "RECEPTION" ? "reception" : "doctor");
 
 export async function listChangeLog(appointmentId: string): Promise<ChangeLogEntry[]> {
   const r = await run<LogRow>(
@@ -192,18 +222,10 @@ export async function listChangeLog(appointmentId: string): Promise<ChangeLogEnt
      WHERE c.appointment_id = $1 ORDER BY c.created_at, c.id`,
     [appointmentId],
   );
-  return r.map((x) => {
-    const who = byWho(x.by_role);
-    const label =
-      x.action === "CREATED"
-        ? `Booked by ${who}`
-        : x.action === "CANCELLED"
-          ? `Cancelled by ${who}`
-          : `Rescheduled from ${short(x.old_date!, x.old_time!)} by ${who}`;
-    return {
-      id: x.id, appointmentId: x.appointment_id, action: x.action,
-      oldDate: x.old_date, oldTime: x.old_time, newDate: x.new_date, newTime: x.new_time,
-      byName: x.by_name ?? "Unknown", byRole: x.by_role, at: new Date(x.created_at).toISOString(), label,
-    };
-  });
+  return r.map((x) => ({
+    id: x.id, appointmentId: x.appointment_id, action: x.action,
+    oldDate: x.old_date, oldTime: x.old_time, newDate: x.new_date, newTime: x.new_time,
+    byName: x.by_name ?? "Unknown", byRole: x.by_role, at: new Date(x.created_at).toISOString(),
+    label: formatChangeLabel(x.action, x.old_date, x.old_time, x.by_role),
+  }));
 }

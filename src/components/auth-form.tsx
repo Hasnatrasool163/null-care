@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { DemoAccounts } from "./demo-accounts";
 import { ClinicDate } from "./clinic";
 import { ClinicArt } from "./clinic-art";
@@ -72,9 +73,12 @@ export function AuthForm() {
     <main className="grid min-h-dvh lg:grid-cols-[46%_54%]">
       <section className="flex flex-col justify-between overflow-hidden bg-[#104c49] text-white">
         <div className="lineup justify-between px-5 py-5 sm:px-10 lg:px-[11%] lg:pt-12">
-          <strong className="lineup text-lg tracking-tight sm:text-2xl">
+          <Link
+            href="/"
+            className="lineup text-lg font-bold tracking-tight sm:text-2xl"
+          >
             <BrandLogo onDark className="size-9" /> {BRAND.name}
-          </strong>
+          </Link>
           <span className="text-teal-50">
             <ClinicDate />
           </span>

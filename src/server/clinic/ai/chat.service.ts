@@ -50,17 +50,19 @@ type Ctx = {
   pending: Pending | null;
   doctors: Doctor[];
   upcoming: Appointment[];
+  recent: ChatMessage[];
 };
 
 const MAX_OPTIONS = 6;
 
-function toOption(d: Doctor, date: string, time: string): SlotOption {
+function toOption(d: Doctor, date: string, time: string, action?: "BOOK" | "RESCHEDULE"): SlotOption {
   return {
     doctorId: d.id,
     doctorName: d.name,
     date,
     time,
     label: slotLabel(date, time),
+    ...(action ? { action } : {}),
   };
 }
 
@@ -78,6 +80,7 @@ async function freeSlots(
   date: string,
   part: Intent["dayPart"] = null,
   max = MAX_OPTIONS,
+  action?: "BOOK" | "RESCHEDULE",
 ): Promise<SlotOption[]> {
   const taken = await takenTimes(d.id, date);
   return slotGrid(d)
@@ -88,11 +91,15 @@ async function freeSlots(
         inDayPart(t, part),
     )
     .slice(0, max)
-    .map((t) => toOption(d, date, t));
+    .map((t) => toOption(d, date, t, action));
 }
 
 /** Free slots across the doctor's next working days (used when no date was given). */
-async function freeSlotsAhead(d: Doctor, max = MAX_OPTIONS): Promise<SlotOption[]> {
+async function freeSlotsAhead(
+  d: Doctor,
+  max = MAX_OPTIONS,
+  action?: "BOOK" | "RESCHEDULE",
+): Promise<SlotOption[]> {
   const days = buildCalendar(21);
   if (!days.length) return [];
   const taken = await takenKeys(d.id, days[0].date, days[days.length - 1].date);
@@ -105,7 +112,7 @@ async function freeSlotsAhead(d: Doctor, max = MAX_OPTIONS): Promise<SlotOption[
     for (const t of grid) {
       if (out.length >= max || perDay >= 3) break;
       if (!taken.has(slotKey(day.date, t)) && validateSlot(d, day.date, t) === null) {
-        out.push(toOption(d, day.date, t));
+        out.push(toOption(d, day.date, t, action));
         perDay++;
       }
     }
@@ -128,12 +135,15 @@ async function send(ctx: Ctx, out: Out): Promise<void> {
 async function present(
   ctx: Ctx,
   res: ProposeResult,
-  info: { doctor?: Doctor | null; doctorName?: string; date?: string; time?: string },
+  info: { doctor?: Doctor | null; doctorName?: string; date?: string; time?: string; action?: "BOOK" | "RESCHEDULE" },
 ): Promise<void> {
   if (res.status === "CARD") {
     await send(ctx, { ...T.cardIntro(res.card, ctx.lang), card: res.card });
     return;
   }
+  const taggedOptions = info.action
+    ? res.options.map((o) => ({ ...o, action: o.action ?? info.action }))
+    : res.options;
   const r = T.rejection(
     {
       reasonCode: res.reasonCode,
@@ -141,14 +151,14 @@ async function present(
       doctorName: info.doctorName ?? info.doctor?.name,
       date: info.date,
       time: info.time,
-      options: res.options,
+      options: taggedOptions,
       fallbackMessage: res.message,
     },
     ctx.lang,
   );
   await send(ctx, {
     ...r,
-    options: res.options,
+    options: taggedOptions,
     quickReplies:
       res.reasonCode === "AMBIGUOUS_APPOINTMENT" ? undefined : r.quickReplies,
   });
@@ -241,7 +251,7 @@ async function handleBook(
   const { lang } = ctx;
   if (!doctor) return send(ctx, T.askDoctor(ctx.doctors, lang, unknown));
   if (!date) {
-    const opts = await freeSlotsAhead(doctor, 6);
+    const opts = await freeSlotsAhead(doctor, 6, "BOOK");
     const ask = T.askDate(doctor.name, lang);
     return send(ctx, { ...ask, options: opts });
   }
@@ -255,10 +265,10 @@ async function handleBook(
         reason: intent.reason ?? undefined,
         bookedFor: intent.bookedFor ?? undefined,
       });
-      return present(ctx, res, { doctor, date });
+      return present(ctx, res, { doctor, date, action: "BOOK" });
     }
     ctx.emit({ type: "status", text: T.statusChecking(doctor.name, date, lang) });
-    const opts = await freeSlots(doctor, date, intent.dayPart, intent.dayPart ? 3 : MAX_OPTIONS);
+    const opts = await freeSlots(doctor, date, intent.dayPart, intent.dayPart ? 3 : MAX_OPTIONS, "BOOK");
     if (!opts.length) return send(ctx, T.slotsOffer([], doctor.name, lang, date));
     const head = intent.dayPart ? T.slotsOffer(opts, doctor.name, lang, date) : T.askTime(doctor.name, date, lang);
     return send(ctx, { ...head, options: opts });
@@ -271,7 +281,7 @@ async function handleBook(
     reason: intent.reason ?? undefined,
     bookedFor: intent.bookedFor ?? undefined,
   });
-  return present(ctx, res, { doctor, date, time });
+  return present(ctx, res, { doctor, date, time, action: "BOOK" });
 }
 
 async function handleReschedule(
@@ -292,7 +302,7 @@ async function handleReschedule(
   if (!time && intent.dayPart && doctor) {
     const d = date ?? appt.date;
     ctx.emit({ type: "status", text: T.statusChecking(appt.doctorName, d, lang) });
-    const opts = await freeSlots(doctor, d, intent.dayPart, 3);
+    const opts = await freeSlots(doctor, d, intent.dayPart, 3, "RESCHEDULE");
     return send(ctx, { ...T.slotsOffer(opts, appt.doctorName, lang, d), options: opts });
   }
   const target = date ?? appt.date;
@@ -302,7 +312,13 @@ async function handleReschedule(
     date: date ?? undefined,
     time: time ?? undefined,
   });
-  return present(ctx, res, { doctor, doctorName: appt.doctorName, date: target, time: time ?? appt.time });
+  return present(ctx, res, {
+    doctor,
+    doctorName: appt.doctorName,
+    date: target,
+    time: time ?? appt.time,
+    action: "RESCHEDULE",
+  });
 }
 
 async function handleAvailability(
@@ -316,7 +332,7 @@ async function handleAvailability(
   if (!doctor) return send(ctx, T.askDoctor(ctx.doctors, lang, unknown));
   if (!date) {
     ctx.emit({ type: "status", text: T.statusSlots(lang) });
-    const opts = await freeSlotsAhead(doctor, 6);
+    const opts = await freeSlotsAhead(doctor, 6, "BOOK");
     return send(ctx, { ...T.slotsOffer(opts, doctor.name, lang), options: opts });
   }
   ctx.emit({ type: "status", text: T.statusChecking(doctor.name, date, lang) });
@@ -324,15 +340,15 @@ async function handleAvailability(
   const code = validateSlot(doctor, date, first);
   if (code === "CLOSED_WEEKEND" || code === "DOCTOR_NOT_WORKING") {
     const res = await planBook(ctx.user, { doctorId: doctor.id, date, time: first });
-    return present(ctx, res, { doctor, date });
+    return present(ctx, res, { doctor, date, action: "BOOK" });
   }
-  const opts = await freeSlots(doctor, date, intent.dayPart, MAX_OPTIONS);
+  const opts = await freeSlots(doctor, date, intent.dayPart, MAX_OPTIONS, "BOOK");
   return send(ctx, { ...T.slotsOffer(opts, doctor.name, lang, date), options: opts });
 }
 
 async function doConfirm(ctx: Ctx, pending: Pending): Promise<void> {
   ctx.emit({ type: "status", text: T.statusSaving(ctx.lang) });
-  const r = await confirmPending(ctx.user, pending.id);
+  const r = await confirmPending(ctx.user, pending.id, ctx.lang);
   const appended = await assistantAfterUser(ctx);
   if (appended) return void ctx.emit({ type: "message", message: appended });
   if (r.status === "DONE") return send(ctx, { text: r.message });
@@ -344,7 +360,7 @@ async function doConfirm(ctx: Ctx, pending: Pending): Promise<void> {
 }
 
 async function doDecline(ctx: Ctx, pending: Pending): Promise<void> {
-  await declinePending(ctx.user, pending.id);
+  await declinePending(ctx.user, pending.id, ctx.lang);
   const appended = await assistantAfterUser(ctx);
   if (appended) return void ctx.emit({ type: "message", message: appended });
   return send(ctx, T.declined(ctx.lang));
@@ -429,12 +445,24 @@ async function dispatchIntent(
         !intent.doctor &&
         !intent.speciality &&
         (kind === null || kind === pending.card.kind);
+      const lastOpts = !pending
+        ? ([...ctx.recent].reverse().find((m) => m.role === "assistant")?.options ?? [])
+        : [];
+      const followsOptions =
+        !pending &&
+        lastOpts.length > 0 &&
+        (!!date || intent.hour !== null) &&
+        !intent.appointmentRef &&
+        !intent.doctor &&
+        !intent.speciality;
       let explicitTime = toHHMM(null, null);
       let hour = intent.hour;
       if (adjusts && pending) {
         kind = pending.card.kind as "BOOK" | "RESCHEDULE";
         if (!date) date = pending.card.new?.date ?? null;
         if (hour === null) explicitTime = pending.card.new?.time ?? null;
+      } else if (followsOptions && kind === null) {
+        kind = lastOpts[0].action ?? "BOOK";
       }
       if (!kind) return send(ctx, T.unclear(lang));
 
@@ -443,6 +471,15 @@ async function dispatchIntent(
         if (!doctor && adjusts && pending) {
           doctor = matchDoctorByName(ctx.doctors, pending.card.doctorName);
           unknown = undefined;
+        } else if (!doctor && followsOptions) {
+          doctor = ctx.doctors.find((d) => d.id === lastOpts[0].doctorId) ?? null;
+          unknown = undefined;
+        }
+        if (!date && followsOptions && hour !== null && doctor) {
+          const candidateTime = normalizeTime(doctor, hour, intent.minute, intent.meridiem);
+          const matched = lastOpts.find((o) => o.time === candidateTime);
+          const uniqueDates = new Set(lastOpts.map((o) => o.date));
+          date = matched?.date ?? (uniqueDates.size === 1 ? lastOpts[0].date : null);
         }
         const time =
           hour !== null && doctor
@@ -453,6 +490,15 @@ async function dispatchIntent(
       ctx.emit({ type: "status", text: T.statusLookup(lang) });
       const sel = selectAppointment(ctx, intent, adjusts ? pending : null, "reschedule");
       if (!isAppt(sel)) return send(ctx, sel);
+      if (!date && followsOptions && hour !== null) {
+        const doc = ctx.doctors.find((d) => d.id === sel.doctorId) ?? null;
+        if (doc) {
+          const candidateTime = normalizeTime(doc, hour, intent.minute, intent.meridiem);
+          const matched = lastOpts.find((o) => o.time === candidateTime);
+          const uniqueDates = new Set(lastOpts.map((o) => o.date));
+          date = matched?.date ?? (uniqueDates.size === 1 ? lastOpts[0].date : null);
+        }
+      }
       if (!adjusts) {
         // a bare "next Friday, same time" keeps hour null
         hour = intent.hour;
@@ -477,6 +523,7 @@ export async function handleChatMessage(
     pending: null,
     doctors: [],
     upcoming: [],
+    recent: [],
   };
   try {
     const [recentAll, pending, doctors, upcoming] = await Promise.all([
@@ -492,14 +539,16 @@ export async function handleChatMessage(
       if (recent.filter((m) => m.role === "user").slice(-3).some((m) => detectLang(m.text) === "roman_urdu"))
         lang = "roman_urdu";
     }
-    Object.assign(ctx, { lang, pending, doctors, upcoming });
+    Object.assign(ctx, { lang, pending, doctors, upcoming, recent });
 
     // 1. deterministic guards (no AI request)
     if (isEmergency(text)) return await send(ctx, T.emergency(lang));
     if (isPrivacyAttack(text)) return await send(ctx, T.privacyRefusal(upcoming, lang));
     const yn = classifyYesNo(text);
     if (yn === "YES") return await (pending ? doConfirm(ctx, pending) : send(ctx, T.nothingPending(lang)));
-    if (yn === "NO") return await (pending ? doDecline(ctx, pending) : send(ctx, T.declined(lang)));
+    if (yn === "NO" && (pending || !/\bcancel\b/i.test(text))) {
+      return await (pending ? doDecline(ctx, pending) : send(ctx, T.declined(lang)));
+    }
 
     // 2. one JSON-mode intent call
     emit({ type: "status", text: T.statusReading(lang) });

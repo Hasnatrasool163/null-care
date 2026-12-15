@@ -26,7 +26,7 @@ import type {
 import { Composer } from "./composer";
 import { Visits } from "./visits";
 import { Proposal } from "./proposal";
-import { Loading, Retry } from "./clinic";
+import { ChatSkeleton, Retry } from "./clinic";
 
 function line(
   text: string,
@@ -196,10 +196,7 @@ export function Patient({ name }: { name: string }) {
             if (event.type === "status") setProgress(event.text);
             else if (event.type === "message") {
               append(event.message);
-              if (
-                last?.card?.state === "PENDING" &&
-                /^(yes|confirm|no)\b/i.test(text)
-              ) {
+              if (last?.card?.state === "PENDING") {
                 void history.refetch();
               }
             } else {
@@ -287,7 +284,7 @@ export function Patient({ name }: { name: string }) {
           className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-5 sm:px-7"
         >
           {history.isPending ? (
-            <Loading />
+            <ChatSkeleton />
           ) : history.isError ? (
             <Retry what="your conversation" retry={() => history.refetch()} />
           ) : !messages.length ? (
@@ -380,7 +377,7 @@ export function Patient({ name }: { name: string }) {
                                   className="action text-primary"
                                   onClick={() =>
                                     choose({
-                                      kind: "BOOK",
+                                      kind: s.action ?? "BOOK",
                                       doctorId: s.doctorId,
                                       option: s,
                                     })

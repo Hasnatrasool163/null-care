@@ -24,6 +24,7 @@ export type Appointment = {
   status: "BOOKED" | "CANCELLED";
   reason: string | null;
   bookedFor: string | null;
+  latestChange?: string | null;
   createdAt: string;
 };
 export type ChangeLogEntry = {
@@ -45,6 +46,7 @@ export type SlotOption = {
   date: string;
   time: string;
   label: string; // "Fri 18 Dec 2026, 11:30"
+  action?: "BOOK" | "RESCHEDULE";
 };
 export type ConfirmationCard = {
   pendingId: string;

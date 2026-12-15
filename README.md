@@ -6,6 +6,8 @@
 
 AI-powered appointment booking, rescheduling, and schedule management assistant for **ShifaCare Family Clinic, Islamabad** (fictional), built with Next.js App Router, TypeScript, Tailwind CSS v4, and PostgreSQL.
 
+- **Live Demo**: https://null-stack-20.vercel.app/
+- **Demo Video**: *(link to be added)*
 - **Repository**: https://github.com/Hasnatrasool163/null-stack-2.0
 - **Team**: **Null Stack**
 - **Members**: Muhammad Hasnat, Hamad Jamil
@@ -22,7 +24,7 @@ AI-powered appointment booking, rescheduling, and schedule management assistant 
   - **Strict Tenant Privacy**: Prompt-injection / cross-patient queries are blocked deterministically and structurally (AI context only receives the logged-in patient's own data).
   - **Medical Advice Guard**: Refuses diagnosis or medication advice and offers to book the appropriate doctor instead.
 - 🏥 **Reception Dashboard (`/reception`)**:
-  - Live appointments table with doctor, date, and status filters + 10s auto-refresh.
+  - Live appointments table with doctor, date, and status filters + 20s auto-refresh.
   - **Change History Drawer**: Full audit trail per appointment (e.g., *"Rescheduled from Thu 17 Dec 11:00 by patient"*).
   - **Day Schedule View**: Visual per-doctor 30-minute slot grid showing free vs. booked slots so freed times are immediately visible.
   - **Reset Demo Data**: One-click transactional reset restoring the exact 3 seeded appointments and clearing chats/logs in under 2 seconds.

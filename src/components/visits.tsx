@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCalendar } from "@/lib/clinic-api";
-import { Loading, Retry, useClinic, useVisits, longDate } from "./clinic";
+import { DoctorsSkeleton, longDate, Retry, useClinic, useVisits, VisitsSkeleton } from "./clinic";
 import type { Picker } from "./visit-picker";
 import type { Appointment } from "@/shared/schemas/clinic";
 
@@ -90,7 +90,7 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
           My appointments
         </h2>
         {visits.isPending || clinic.isPending ? (
-          <Loading />
+          <VisitsSkeleton />
         ) : visits.isError || clinic.isError ? (
           <Retry
             what="appointments"
@@ -129,7 +129,7 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
           Our doctors
         </h2>
         {clinic.isPending ? (
-          <Loading />
+          <DoctorsSkeleton />
         ) : clinic.isError ? (
           <Retry what="doctors" retry={() => clinic.refetch()} />
         ) : (
