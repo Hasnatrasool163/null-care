@@ -15,7 +15,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider
       attribute="class"
-      forcedTheme="light"
+      defaultTheme="light"
       enableSystem
       disableTransitionOnChange
     >
@@ -23,7 +23,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <TooltipProvider delayDuration={250} skipDelayDuration={150}>
           {children}
         </TooltipProvider>
-        <Toaster richColors position="top-right" />
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            classNames: {
+              toast:
+                "!bg-card !text-foreground !border-border !rounded-xl !shadow-elev-3 !font-sans",
+              description: "!text-muted-foreground",
+              success: "[&_[data-icon]]:!text-success",
+              error: "[&_[data-icon]]:!text-destructive",
+            },
+          }}
+        />
       </QueryClientProvider>
     </ThemeProvider>
   );

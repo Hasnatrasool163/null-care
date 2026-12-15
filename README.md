@@ -29,6 +29,8 @@ AI-powered appointment booking, rescheduling, and schedule management assistant 
   - **Day Schedule View**: Visual per-doctor 30-minute slot grid showing free vs. booked slots so freed times are immediately visible.
   - **Reset Demo Data**: One-click transactional reset restoring the exact 3 seeded appointments and clearing chats/logs in under 2 seconds.
 - 👨‍⚕️ **Doctor Schedule View (`/schedule`)**: Read-only view of each doctor's own appointments grouped by date.
+- ⏳ **Complete in-app Waitlist**: Patients join an exact booked slot, review a visible checklist and active requests, and get a single 10-minute reserved offer in the notification center when an opening occurs. Acceptance uses the ordinary appointment confirmation card. Decline, expiry, and another booking advance the FIFO queue. Reception sees and manages clinic-wide requests; doctors see their own schedule's demand. Slot holds, offer history, notifications, and reset behavior are database-backed.
+- 🔔 **In-app notifications**: A role-aware notification center shows patient offers and status changes, plus new requests and offer activity to reception and the assigned doctor. The feed refreshes while the app is open; no external email or push service is used.
 - 📅 **Add to Calendar (`.ics`)**: One-click RFC 5545 calendar download with `Asia/Karachi` timezone and a 1-day `VALARM` reminder.
 - 🎙️ **Voice Dictation & Responsive UI**: Optional English dictation in the composer (requires microphone permission and may send audio to the browser’s speech service), editable transcripts, mobile-friendly tabbed layout down to `360px`, and accessible `aria-live` status updates.
 
@@ -156,11 +158,11 @@ Use a disposable PostgreSQL database with the default clinic date. The browser s
 - **Known Limitations**:
   - Free-tier AI provider rate limits and cold starts can cause occasional latency on the first request; deterministic guards handle emergency, privacy, and yes/no confirmations with zero AI calls.
   - Clinic clock is fixed to `2026-12-15 09:00` by design for deterministic evaluation.
-  - Waitlist offers refresh while the app is open. They do not reserve slots or send notifications.
+  - In-app notifications update while the app is open (15-second polling); they are not delivered while the user is signed out or the app is closed.
 
 ## Phase 2 status
 
-Run `npm run db:migrate` before starting the updated app. Migrations 005 and 006 add optional chat metadata. Existing conversations remain readable.
+Run `npm run db:migrate` before starting the updated app. Migrations 005 and 006 add optional chat metadata; migration 007 adds the waitlist offer and in-app notification lifecycle. Existing conversations remain readable.
 
 | Feature | Status | Scope |
 | --- | --- | --- |
@@ -168,7 +170,7 @@ Run `npm run db:migrate` before starting the updated app. Migrations 005 and 006
 | Understood as | Done | Shows resolved doctor, date, time and retained time where applicable. No extra model call. Replies without appointment details omit chips. |
 | Roman Urdu (T1, T4) | Partial | Glossary, bilingual outcomes and 15 additional verify:ai phrases implemented. Live model accuracy remains unverified. |
 | Reception (T2) | Done | Filter the appointment table and export CSV. Open a visit to filter its history by action and change date in Pakistan time, inspect before and after, or export matching changes. Seed visits have no creation log and display a demo reset baseline. |
-| Waitlist (T3) | Done | Confirm joining or leaving a booked slot. My appointments shows openings. Booking or moving a visit requires a separate confirmation. Reset clears the list. |
+| Waitlist | Done | Patients can join/leave an exact booked slot, see the visible offer checklist, and accept/decline one 10-minute reserved offer through the standard confirmation flow. FIFO rollover applies after decline or expiry. Reception manages all active requests; doctors see their own schedule's demand. Role-specific in-app notifications cover patient and staff events. Migration 007 adds the lifecycle tables and indexes. |
 | Browser voice input | Partial | English dictation inserts an editable draft in supported browsers. Typing stays available. Microphone and speech service availability depend on the device. |
 
 Status describes local implementation. Deployed judge flows and live speech recognition have not been verified for this branch.

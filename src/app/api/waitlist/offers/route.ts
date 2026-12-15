@@ -1,5 +1,5 @@
 import { authedRoute } from "@/server/http";
-import { waitlist } from "@/server/clinic/waitlist";
-export const GET = authedRoute({}, ({ user }) => waitlist(user.id, true), [
+import { listPatientOffers } from "@/server/clinic/waitlist";
+export const GET = authedRoute({}, ({ user }) => listPatientOffers(user.id), [
   "PATIENT",
 ]);

@@ -384,6 +384,15 @@ export function medicalRefusal(doctors: Doctor[], lang: Lang): Reply {
     quickReplies: doctors.map((d) => `Book ${d.name}`),
   };
 }
+export function confirmedUrdu(card: ConfirmationCard): string {
+  const slot = card.new ?? card.old;
+  const at = slot ? when(slot.date, slot.time, "roman_urdu") : "";
+  const visit = `${card.doctorName} ke saath aap ki appointment`;
+  if (card.kind === "CANCEL") return `${visit} ${at} mansookh ho gayi hai.`;
+  if (card.kind === "RESCHEDULE") return `${visit} badal di gayi hai. Naya waqt: ${at}.`;
+  return `${visit} ${at} book ho gayi hai.`;
+}
+
 export function declined(lang: Lang): Reply {
   return { text: pick(lang, "Okay, nothing was changed.", "Theek hai, kuch change nahi hua.") };
 }

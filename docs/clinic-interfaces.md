@@ -58,3 +58,14 @@ IDs are uuid strings. Dates are strings; never JS Date for appointment times.
 ## Frontend -> API mapping
 See "REST" list in the spec. Frontend calls only through `src/lib/clinic-api.ts`.
 
+## Waitlist and in-app notification workflow
+
+- `GET /api/waitlist` returns the signed-in patient's active exact-slot requests and whether an offer is reserved.
+- `POST /api/waitlist` joins or leaves a request. A request is accepted only while another patient has that doctor/time slot booked.
+- `GET /api/waitlist/offers` returns this patient's live offers. `POST /api/waitlist/offers/:id` with `{ action: "DECLINE" }` releases the reservation and advances the FIFO queue.
+- Accepting an offer goes through `POST /api/appointments/propose` with the offer id, then the existing confirm/decline flow. Confirmation atomically claims the reserved slot and completes the request; declining releases the offer.
+- `GET /api/waitlist/manage` is reception-wide or limited to the signed-in doctor's schedule. The matching `POST` supports removing a request and offering an open slot to the next eligible patient.
+- `GET /api/notifications` returns the signed-in user's feed and unread count. `PATCH /api/notifications/:id` marks one item read; `POST /api/notifications` with `{ all: true }` marks all read.
+- Migration 007 adds request lifecycle state, expiring single-recipient offers, and role-scoped in-app notifications. Offers expire after 10 minutes. Reads and mutations process expiry and advance the queue, so no external email/push vendor or scheduled worker is required.
+- Booking checks treat an active offer as a reserved slot. Reception/doctor schedule views and the patient picker show the hold without disclosing who received it.
+

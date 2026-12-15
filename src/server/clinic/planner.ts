@@ -3,11 +3,13 @@ import type {
   Appointment, ConfirmationCard, Doctor, ProposeResult, ReasonCode, Role, SlotOption,
 } from "@/shared/schemas/clinic";
 import { Errors } from "../http";
+import { pool } from "../db";
 import {
   addDays, clinicNowTime, clinicToday, dateLabel, isPast, longDateLabel, slotLabel,
 } from "./clock";
 import * as repo from "./clinic.repo";
 import { createPending } from "./pending.repo";
+import { getPatientOffer } from "./waitlist";
 import { nearestAlternatives, slotGrid, validateSlot } from "./rules";
 
 export type SessionUser = { id: string; name: string; role: Role };
@@ -71,11 +73,17 @@ async function reject(
 
 /** Checks grid/hours/past, taken and own-conflict. Returns a ReasonCode or null. */
 export async function checkSlot(
-  patientId: string, doctor: Doctor, date: string, time: string, excludeAppointmentId?: string, ex?: repo.Exec,
+  patientId: string, doctor: Doctor, date: string, time: string, excludeAppointmentId?: string, ex?: repo.Exec, waitlistOfferId?: string,
 ): Promise<ReasonCode | null> {
   const bad = validateSlot(doctor, date, time);
   if (bad) return bad;
   if ((await repo.takenTimes(doctor.id, date, ex)).has(time)) return "SLOT_TAKEN";
+  const { rows: held } = await (ex ?? pool()).query(
+    `SELECT 1 FROM waitlist_offers WHERE doctor_id=$1 AND appt_date=$2 AND appt_time=$3
+       AND status='OFFERED' AND expires_at>now() AND id IS DISTINCT FROM $4::uuid LIMIT 1`,
+    [doctor.id, date, time, waitlistOfferId ?? null],
+  );
+  if (held.length) return "SLOT_TAKEN";
   if (await repo.patientBookedAt(patientId, date, time, excludeAppointmentId, ex)) return "PATIENT_CONFLICT";
   return null;
 }
@@ -104,16 +112,25 @@ async function resolveAppointment(
 
 export async function planBook(
   user: SessionUser,
-  input: { lang?: "roman_urdu" | "en"; doctorId: string; date: string; time: string; reason?: string | null; bookedFor?: string | null },
+  input: { lang?: "roman_urdu" | "en"; doctorId: string; date: string; time: string; reason?: string | null; bookedFor?: string | null; waitlistOfferId?: string },
 ): Promise<ProposeResult> {
   const doctor = await repo.getDoctor(input.doctorId);
   if (!doctor) throw Errors.badRequest("Unknown doctor");
-  const code = await checkSlot(user.id, doctor, input.date, input.time);
+  let offerExpiresAt: string | undefined;
+  if (input.waitlistOfferId) {
+    const offer = await getPatientOffer(user.id, input.waitlistOfferId);
+    if (!offer || offer.status !== "OFFERED" || new Date(offer.expires_at).getTime() <= Date.now() ||
+      offer.doctor_id !== input.doctorId || offer.appt_date !== input.date || offer.appt_time !== input.time)
+      throw Errors.conflict("This reserved opening has expired or is no longer available. Check your waitlist for updates.");
+    offerExpiresAt = new Date(offer.expires_at).toISOString();
+  }
+  const code = await checkSlot(user.id, doctor, input.date, input.time, undefined, undefined, input.waitlistOfferId);
   if (code) return reject(code, doctor, input.date, input.time);
   const card = await createPending({
     userId: user.id,
     kind: "BOOK",
-    payload: { lang: input.lang, doctorId: doctor.id, date: input.date, time: input.time, reason: input.reason ?? null, bookedFor: input.bookedFor ?? null },
+    payload: { lang: input.lang, doctorId: doctor.id, date: input.date, time: input.time, reason: input.reason ?? null, bookedFor: input.bookedFor ?? null, waitlistOfferId: input.waitlistOfferId },
+    expiresAt: offerExpiresAt,
     buildCard: (pendingId, expiresAt): ConfirmationCard => ({
       pendingId, kind: "BOOK", doctorName: doctor.name, speciality: doctor.speciality,
       new: { date: input.date, time: input.time, label: slotLabel(input.date, input.time) },

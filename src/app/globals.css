@@ -3,74 +3,67 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Change the brand in ONE place: edit --primary below.
-   Clean neutral surfaces + ONE accent (deep teal). Semantic colours are for status only. */
+/* ShifaCare design tokens — "paper & ink, one living slot".
+   Warm paper surfaces, ink type, ONE clinic-green accent (the booked slot in the logo)
+   and saffron reserved for things that are pending / happening now.
+   Semantic colours (success / warning / destructive) are only for status. */
 :root {
-  --background: #f7f8f5;
-  --foreground: #172f32;
-  --card: #ffffff;
-  --card-foreground: #172f32;
-  --primary: #0f766e;
-  --primary-foreground: #ffffff;
-  --secondary: #eef0f3;
-  --secondary-foreground: #172f32;
-  --muted: #f0f2f5;
-  --muted-foreground: #526667;
-  --accent: #e8f2f1;
-  --accent-foreground: #0b4f51;
-  --destructive: #c0352b;
-  --success: #17744a;
-  --warning: #9a6400;
-  --border: #dce5e1;
-  --input: #c9d0da;
-  --ring: #0f766e;
-  --radius: 0.5rem;
-  --sidebar: #ffffff;
-  --shadow-color: 220 20% 20%;
+  --background: #f4efe6;
+  --foreground: #14202a;
+  --card: #fffdf8;
+  --card-foreground: #14202a;
+  --primary: #0f6b5f;
+  --primary-foreground: #fffdf8;
+  --secondary: #ebe4d6;
+  --secondary-foreground: #14202a;
+  --muted: #ece6da;
+  --muted-foreground: #586469;
+  --accent: #dcebe3;
+  --accent-foreground: #0b4a41;
+  --sun: #e9a23b;
+  --sun-soft: #f8e7c8;
+  --sun-foreground: #6b4300;
+  --ink: #14202a;
+  --deep: #0e3a34;
+  --deep-foreground: #f4efe6;
+  --destructive: #b3362b;
+  --success: #1f7a4d;
+  --warning: #8a5a00;
+  --border: #e1d9ca;
+  --input: #cdc3b1;
+  --ring: #0f6b5f;
+  --radius: 0.875rem;
+  --sidebar: #fbf8f2;
+  --shadow-color: 30 25% 25%;
 }
 
 .dark {
-  --background: #0d0f13;
-  --foreground: #e6e8eb;
-  --card: #15181d;
-  --card-foreground: #e6e8eb;
-  --primary: #3fb7ae;
-  --primary-foreground: #06201e;
-  --secondary: #1c2027;
-  --secondary-foreground: #e6e8eb;
-  --muted: #1c2027;
-  --muted-foreground: #9aa3af;
-  --accent: #12302f;
-  --accent-foreground: #a6e3dc;
-  --destructive: #f2776c;
-  --success: #5cc98d;
-  --warning: #e0a93b;
-  --border: #252a33;
-  --input: #303642;
-  --ring: #3fb7ae;
-  --sidebar: #111419;
-  --shadow-color: 220 40% 2%;
-}
-.high-contrast {
-  --background: #ffffff;
-  --foreground: #000000;
-  --card: #ffffff;
-  --card-foreground: #000000;
-  --primary: #003d4d;
-  --primary-foreground: #ffffff;
-  --secondary: #e5e5e5;
-  --secondary-foreground: #000000;
-  --muted: #f2f2f2;
-  --muted-foreground: #1f1f1f;
-  --accent: #d9f0f5;
-  --accent-foreground: #002b36;
-  --destructive: #990000;
-  --success: #005c29;
-  --warning: #663d00;
-  --border: #000000;
-  --input: #000000;
-  --ring: #003d4d;
-  --sidebar: #ffffff;
+  --background: #0f1519;
+  --foreground: #ece6da;
+  --card: #161e23;
+  --card-foreground: #ece6da;
+  --primary: #4fc2a9;
+  --primary-foreground: #0a1f1a;
+  --secondary: #1d272d;
+  --secondary-foreground: #ece6da;
+  --muted: #1d272d;
+  --muted-foreground: #9aa6a8;
+  --accent: #15322b;
+  --accent-foreground: #a8e3d2;
+  --sun: #f0b45a;
+  --sun-soft: #3a2c14;
+  --sun-foreground: #f8dcae;
+  --ink: #ece6da;
+  --deep: #0b2a26;
+  --deep-foreground: #f4efe6;
+  --destructive: #f07c70;
+  --success: #6ccf98;
+  --warning: #e7b04b;
+  --border: #26323a;
+  --input: #34424b;
+  --ring: #4fc2a9;
+  --sidebar: #121a1e;
+  --shadow-color: 200 40% 2%;
 }
 
 @theme inline {
@@ -86,6 +79,12 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-sun: var(--sun);
+  --color-sun-soft: var(--sun-soft);
+  --color-sun-foreground: var(--sun-foreground);
+  --color-ink: var(--ink);
+  --color-deep: var(--deep);
+  --color-deep-foreground: var(--deep-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -93,20 +92,48 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
+  --radius-xl: calc(var(--radius) + 4px);
   --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 7px);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Tailwind v4 defaults `border` to currentColor (near-black). Use the hairline token instead. */
 @layer base {
   *,
   ::before,
   ::after,
   ::backdrop {
     border-color: var(--color-border);
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+  }
+  /* Every long word, email or reason wraps instead of pushing the layout sideways. */
+  p,
+  li,
+  dd,
+  td,
+  h1,
+  h2,
+  h3,
+  span {
+    overflow-wrap: anywhere;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 }
 
@@ -123,32 +150,67 @@
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--foreground) 32%, transparent);
-  background-clip: padding-box;
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
-}
-
-/* ---------- Elevation (one scale, used by Card / Button / menus) ---------- */
+/* ---------- Elevation: warm, low shadows (paper on a desk, not glass) ---------- */
 :root {
-  --elev-1: 0 1px 2px hsl(var(--shadow-color) / 0.05);
-  --elev-2: 0 1px 2px hsl(var(--shadow-color) / 0.04),
-    0 4px 12px -2px hsl(var(--shadow-color) / 0.08);
-  --elev-3: 0 16px 40px -12px hsl(var(--shadow-color) / 0.25),
-    0 2px 6px hsl(var(--shadow-color) / 0.06);
+  --elev-1: 0 1px 0 hsl(var(--shadow-color) / 0.06);
+  --elev-2: 0 1px 0 hsl(var(--shadow-color) / 0.05),
+    0 6px 18px -8px hsl(var(--shadow-color) / 0.22);
+  --elev-3: 0 24px 60px -24px hsl(var(--shadow-color) / 0.45),
+    0 2px 8px hsl(var(--shadow-color) / 0.08);
 }
-.shadow-elev-1 { box-shadow: var(--elev-1); }
-.shadow-elev-2 { box-shadow: var(--elev-2); }
-.shadow-elev-3 { box-shadow: var(--elev-3); }
+@utility shadow-elev-1 { box-shadow: var(--elev-1); }
+@utility shadow-elev-2 { box-shadow: var(--elev-2); }
+@utility shadow-elev-3 { box-shadow: var(--elev-3); }
 
-::selection { background: color-mix(in srgb, var(--primary) 25%, transparent); }
+::selection { background: color-mix(in srgb, var(--sun) 40%, transparent); }
 
-/* ---------- Motion ---------- */
+/* ---------- Signature pieces ---------- */
+
+/* Display type: Fraunces, optically sized. */
+.font-display {
+  font-family: var(--font-display);
+  font-variation-settings: "opsz" 96, "SOFT" 30;
+  letter-spacing: -0.02em;
+}
+
+/* Times are the data patients care about: always mono, tabular. */
+.time {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Faint dot grid, like appointment-book paper. */
+.paper-grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--foreground) 10%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 22px 22px;
+}
+
+/* Ticket stub: a perforated divider with notches cut from both edges. */
+.perforation {
+  position: relative;
+  height: 0;
+  border-top: 1.5px dashed var(--color-border);
+  margin-inline: 0.75rem;
+}
+.perforation::before,
+.perforation::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--notch, var(--background));
+}
+.perforation::before { left: calc(-0.75rem - 10px); }
+.perforation::after { right: calc(-0.75rem - 10px); }
+
+/* ---------- Motion (CSS for the small stuff; GSAP for choreography) ---------- */
 @keyframes caret-blink { 0%, 45% { opacity: 1; } 50%, 100% { opacity: 0; } }
 .animate-caret { animation: caret-blink 1s step-end infinite; }
 
@@ -156,27 +218,15 @@ body {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-.animate-page-in { animation: page-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-page-in { animation: page-in 320ms var(--ease-out-soft) both; }
 
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.985); }
-  to { opacity: 1; transform: none; }
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.82); opacity: 0.55; }
 }
-/* Staggered entrance for grids/lists: add .stagger to the parent. */
-.stagger > * { animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.stagger > *:nth-child(2) { animation-delay: 40ms; }
-.stagger > *:nth-child(3) { animation-delay: 80ms; }
-.stagger > *:nth-child(4) { animation-delay: 120ms; }
-.stagger > *:nth-child(5) { animation-delay: 160ms; }
-.stagger > *:nth-child(6) { animation-delay: 200ms; }
-.stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+.animate-breathe { animation: breathe 1.6s ease-in-out infinite; }
 
-@keyframes cell-pulse {
-  0%, 100% { opacity: 0.15; }
-  50% { opacity: 0.55; }
-}
-.animate-cell { animation: cell-pulse 4s ease-in-out infinite; }
-
+/* Skeletons: a slow warm sweep, never a grey flash. */
 @keyframes shimmer-sweep {
   from { transform: translateX(-100%); }
   to { transform: translateX(100%); }
@@ -184,7 +234,7 @@ body {
 .shimmer {
   position: relative;
   overflow: hidden;
-  background: var(--muted);
+  background: color-mix(in srgb, var(--muted) 85%, var(--border));
 }
 .shimmer::after {
   content: "";
@@ -194,11 +244,52 @@ body {
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--card) 75%, transparent),
+    color-mix(in srgb, var(--card) 70%, transparent),
     transparent
   );
-  animation: shimmer-sweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: shimmer-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+/* Elements GSAP reveals start hidden only when JS + motion are available (no flash, no stuck content). */
+.js-motion [data-reveal] { visibility: hidden; }
+
+/* ---------- Native controls ---------- */
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+input[type="date"],
+input[type="time"] { accent-color: var(--primary); font-variant-numeric: tabular-nums; }
+input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 3px;
+  opacity: 0.65;
+  transition: opacity 150ms, background-color 150ms;
+}
+input::-webkit-calendar-picker-indicator:hover { opacity: 1; background-color: var(--muted); }
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear { display: none; }
+
+/* ---------- Shared component classes (used where a full component is overkill) ---------- */
+@layer components {
+  .surface { @apply bg-card text-card-foreground shadow-elev-1 min-w-0 rounded-xl border; }
+  .lineup { @apply flex min-w-0 items-center gap-2; }
+  .hint { @apply text-muted-foreground text-sm; }
+  .eyebrow { @apply text-muted-foreground font-mono text-[11px] font-medium tracking-[0.14em] uppercase; }
+  .heading { @apply font-display text-xl leading-tight font-medium; }
+  .tag { @apply bg-accent text-accent-foreground inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap; }
+  .tag-sun { @apply bg-sun-soft text-sun-foreground; }
+  .tag-muted { @apply bg-muted text-muted-foreground; }
+  .tag-danger { @apply bg-destructive/10 text-destructive; }
+  .fail { @apply border-destructive/25 bg-destructive/5 text-destructive rounded-lg border p-3 text-sm; }
+  /* Legacy aliases for button-like links; prefer <Button>. */
+  .action { @apply border-input bg-card text-foreground hover:border-primary/45 hover:bg-accent/60 inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-3.5 text-sm font-medium transition-[background-color,border-color,transform] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50; }
+  .solid { @apply bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground border-transparent; }
+  .danger { @apply bg-destructive hover:bg-destructive/90 border-transparent text-white hover:text-white; }
+  .control { @apply border-input bg-card hover:border-foreground/35 focus-visible:border-primary focus-visible:ring-primary/15 h-11 min-w-0 rounded-md border px-3 text-sm transition-[border-color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-none; }
+}
+
+button:enabled, summary { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -209,97 +300,27 @@ body {
   }
 }
 
-html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
-
-/* Exam workspace text size: one variable drives question, options and answer box. */
-[data-qsize="sm"] { --q-size: 0.9375rem; }
-[data-qsize="md"] { --q-size: 1.0625rem; }
-[data-qsize="lg"] { --q-size: 1.25rem; }
-.q-text { font-size: var(--q-size, 1rem); line-height: 1.65; }
-
-/* ---------- Choice controls (checkbox / radio) ----------
-   Compact 18px box, 5px corners, check mark springs in. Add class="choice" to a native input. */
-.choice {
-  appearance: none;
-  -webkit-appearance: none;
-  flex-shrink: 0;
-  display: inline-grid;
-  place-content: center;
-  width: 1.125rem;
-  height: 1.125rem;
-  margin: 0;
-  border: 1.5px solid color-mix(in srgb, var(--foreground) 28%, transparent);
-  border-radius: 5px;
-  background: var(--card);
-  cursor: pointer;
-  transition: background-color 150ms, border-color 150ms, box-shadow 150ms, transform 120ms;
+/* ---------- Theme switch: the new theme spreads from the toggle as a circle ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
-.choice[type="radio"] { border-radius: 999px; }
-.choice::before {
-  content: "";
-  width: 0.75rem;
-  height: 0.75rem;
-  background: var(--primary-foreground);
-  transform: scale(0) rotate(-12deg);
-  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+::view-transition-new(root) {
+  clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 0%));
+  animation: theme-reveal 620ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
-.choice[type="radio"]::before {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  -webkit-mask: none;
-  mask: none;
-}
-.choice:hover { border-color: var(--primary); }
-.choice:active { transform: scale(0.9); }
-.choice:checked { background: var(--primary); border-color: var(--primary); }
-.choice:checked::before { transform: scale(1) rotate(0deg); }
-.choice:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
-}
-.choice:disabled { cursor: not-allowed; opacity: 0.5; }
-
-/* ---------- Ruled exam paper (scrolling layout) ---------- */
-/* Hide browser-native password reveal/clear buttons (Edge) so our custom toggle isn't duplicated. */
-input[type="password"]::-ms-reveal,
-input[type="password"]::-ms-clear {
-  display: none;
+@keyframes theme-reveal {
+  to { clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 0%)); }
 }
 
-/* Native date/time pickers: let the browser draw the popup and icon in the active theme,
-   tint the selection with the brand colour and make the trigger icon a clear hit target. */
-:root { color-scheme: light; }
-.dark { color-scheme: dark; }
-input[type="date"],
-input[type="time"],
-input[type="datetime-local"] { accent-color: var(--primary); font-variant-numeric: tabular-nums; }
-input::-webkit-calendar-picker-indicator {
-  cursor: pointer;
-  border-radius: 4px;
-  padding: 3px;
-  opacity: 0.65;
-  transition: opacity 150ms, background-color 150ms;
+/* Assistant mark: while thinking, the green "booked" cell hops around the 2×2 grid. */
+@keyframes slot-hop {
+  0%, 22% { background: var(--primary); }
+  25%, 100% { background: color-mix(in srgb, var(--background) 85%, transparent); }
 }
-input::-webkit-calendar-picker-indicator:hover { opacity: 1; background-color: var(--muted); }
-input::-webkit-datetime-edit-fields-wrapper { padding: 0; }
-input::-webkit-datetime-edit-text { color: var(--muted-foreground); }
-
-@layer components {
- .surface { @apply min-w-0 rounded-2xl border bg-card shadow-[0_3px_12px_#153a3006]; }
- .lineup { @apply flex items-center gap-2; }
- .hint { @apply text-sm text-muted-foreground; }
- .action { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border bg-card px-3 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground; }
- .solid { @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground; }
- .danger { @apply border-transparent bg-destructive text-white hover:bg-destructive/90 hover:text-white; }
- .tag { @apply inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground; }
- .heading { @apply text-lg font-semibold tracking-tight; }
- .fail { @apply rounded-xl border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive; }
- .control { @apply min-h-11 min-w-0 rounded-xl border bg-card px-3 text-sm; }
-}
-button:enabled, summary {cursor:pointer}
-button:disabled {opacity:.55;cursor:default}
-:focus-visible {outline: 2px solid var(--primary);outline-offset:3px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.assistant-thinking > span { animation: slot-hop 1.6s steps(1) infinite; }
+.assistant-thinking > span:nth-child(1) { animation-delay: 0s; }
+.assistant-thinking > span:nth-child(2) { animation-delay: 0.4s; }
+.assistant-thinking > span:nth-child(4) { animation-delay: 0.8s; }
+.assistant-thinking > span:nth-child(3) { animation-delay: 1.2s; }

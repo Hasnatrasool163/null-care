@@ -1,11 +1,17 @@
 "use client";
 import { useState, useEffect } from "react";
-import { LogOut, WifiOff } from "lucide-react";
+import { LogOut, WifiOff, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { Navigation } from "./navigation";
 import { ClinicDate } from "./clinic";
+import { ThemeToggle } from "./theme-toggle";
+import { Button } from "./ui/button";
+import { ConfirmDialog } from "./ui/dialog";
+import { Monogram } from "./ui/misc";
 import { api, ApiClientError } from "@/lib/api-client";
+import { unsavedWork, useBeforeUnloadGuard } from "@/lib/unsaved";
 import { ROLE_LABEL, type SessionUser } from "@/shared/schemas/auth";
+import { NotificationCenter } from "./notification-center";
 
 export function AppShell({
   user,
@@ -15,18 +21,16 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [expired, setExpired] = useState(false);
+  useBeforeUnloadGuard();
   useEffect(() => {
     const channel =
-      typeof BroadcastChannel !== "undefined"
-        ? new BroadcastChannel("shifacare-session")
-        : null;
+      typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("shifacare-session") : null;
     if (channel) channel.onmessage = () => setExpired(true);
     async function validate() {
       if (document.hidden || !navigator.onLine) return;
       try {
         const current = await api<SessionUser>("/api/auth/me");
-        if (current.id !== user.id || current.role !== user.role)
-          setExpired(true);
+        if (current.id !== user.id || current.role !== user.role) setExpired(true);
       } catch (e) {
         if (e instanceof ApiClientError && e.status === 401) setExpired(true);
       }
@@ -41,7 +45,9 @@ export function AppShell({
       document.removeEventListener("visibilitychange", validate);
     };
   }, [user.id, user.role]);
+
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState<string[] | null>(null);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
     const update = () => setOffline(!navigator.onLine);
@@ -53,6 +59,7 @@ export function AppShell({
       window.removeEventListener("offline", update);
     };
   }, []);
+
   async function logout() {
     setBusy(true);
     try {
@@ -64,67 +71,89 @@ export function AppShell({
       }
       location.replace("/login");
     } catch {
-      toast.error("Couldn’t log out. Please try again.");
+      toast.error("Couldn’t log out. Check your connection and try again.");
       setBusy(false);
+      setAsking(null);
     }
   }
+
+  function requestLogout() {
+    const pending = unsavedWork();
+    if (pending.length) setAsking(pending);
+    else void logout();
+  }
+
   if (expired)
     return (
-      <main className="grid min-h-dvh place-items-center p-5">
-        <section className="surface space-y-4 p-6" role="alert">
-          <h1 className="heading">Your session has changed</h1>
-          <p className="hint">Please sign in again to continue.</p>
-          <button
-            className="action solid"
-            onClick={() => location.replace("/login")}
-          >
+      <main className="paper-grid grid min-h-dvh place-items-center p-5">
+        <section className="surface shadow-elev-3 w-full max-w-sm space-y-4 p-7 text-center" role="alert">
+          <span className="bg-sun-soft text-sun-foreground mx-auto grid size-12 place-items-center rounded-full">
+            <KeyRound className="size-5" aria-hidden="true" />
+          </span>
+          <h1 className="font-display text-2xl font-medium">Your session has changed</h1>
+          <p className="hint">
+            You signed in or out in another tab, or your session ended. Sign in again to continue.
+            Nothing was changed.
+          </p>
+          <Button className="w-full" onClick={() => location.replace("/login")}>
             Return to sign in
-          </button>
+          </Button>
         </section>
       </main>
     );
+
+  const first = user.name.split(" ")[0];
   return (
     <Navigation
       role={user.role}
+      status={<ClinicDate />}
       account={
         <>
-          <div className="text-muted-foreground order-last flex w-full justify-center xl:order-none xl:w-auto">
-            <ClinicDate />
-          </div>
-          <div className="lineup ml-auto">
-            <span className="tag hidden size-10 justify-center text-sm sm:flex">
-              {user.name
-                .split(" ")
-                .map((n) => n[0])
-                .slice(-2)
-                .join("")}
-            </span>
-            <div className="mr-1 hidden text-xs sm:mr-4 sm:block sm:text-sm">
-              <strong className="font-semibold">{user.name}</strong>
-              <div className="hint text-xs">{ROLE_LABEL[user.role]}</div>
+          <ThemeToggle />
+          <NotificationCenter role={user.role} />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Monogram name={user.name} className="bg-ink text-background hidden size-9 sm:grid" />
+            <div className="hidden min-w-0 leading-tight sm:block">
+              <p className="truncate text-sm font-medium">{user.name}</p>
+              <p className="text-muted-foreground text-xs">{ROLE_LABEL[user.role]}</p>
             </div>
-            <button
-              className="action"
-              disabled={busy}
-              aria-label="Log out"
-              onClick={logout}
-            >
-              <LogOut size={16} />
-              <span className="hidden sm:inline">Log out</span>
-            </button>
           </div>
+          <Button
+            variant="outline"
+            className="px-3"
+            loading={busy && !asking}
+            aria-label="Log out"
+            tooltip={false}
+            onClick={requestLogout}
+          >
+            {!busy && <LogOut size={16} aria-hidden="true" />}
+            <span className="hidden sm:inline">Log out</span>
+          </Button>
+          <ConfirmDialog
+            open={!!asking}
+            onOpenChange={(v) => !v && setAsking(null)}
+            title={`Log out, ${first}?`}
+            description={`You have unsent work: ${asking?.join(", ")}. It will be lost if you log out now.`}
+            confirmLabel="Log out anyway"
+            pendingLabel="Logging out…"
+            cancelLabel="Stay signed in"
+            pending={busy}
+            danger
+            onConfirm={() => void logout()}
+          />
         </>
       }
     >
       {offline && (
         <div
           role="alert"
-          className="lineup justify-center bg-amber-50 p-2 text-sm"
+          className="bg-sun-soft text-sun-foreground flex items-center justify-center gap-2 px-3 py-2 text-center text-sm font-medium"
         >
-          <WifiOff size={16} /> Offline · Information may be out of date
+          <WifiOff size={16} aria-hidden="true" /> You’re offline. What you see may be out of date, and
+          changes can’t be saved until you reconnect.
         </div>
       )}
-      <main className="mx-auto min-h-0 w-full max-w-[1360px] flex-1 overflow-y-auto px-3 py-3 sm:px-8 sm:py-6">
+      <main className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 flex-col overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         {children}
       </main>
     </Navigation>

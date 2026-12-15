@@ -14,6 +14,7 @@ export type PendingPayload = {
   time?: string;
   reason?: string | null;
   bookedFor?: string | null;
+  waitlistOfferId?: string;
   card: ConfirmationCard;
 };
 export type PendingStatus = "PENDING" | "CONFIRMED" | "DECLINED" | "EXPIRED" | "FAILED" | "SUPERSEDED";
@@ -42,6 +43,7 @@ export async function createPending(input: {
   userId: string;
   kind: PendingRow["kind"];
   payload: Omit<PendingPayload, "card">;
+  expiresAt?: string;
   buildCard: (pendingId: string, expiresAt: string) => ConfirmationCard;
 }): Promise<ConfirmationCard> {
   const id = randomUUID();
@@ -52,7 +54,7 @@ export async function createPending(input: {
       "UPDATE pending_actions SET status = 'SUPERSEDED' WHERE user_id = $1 AND status = 'PENDING'",
       [input.userId],
     );
-    const expiresAt = new Date(Date.now() + PENDING_MINUTES * 60_000);
+    const expiresAt = input.expiresAt ? new Date(input.expiresAt) : new Date(Date.now() + PENDING_MINUTES * 60_000);
     const card = input.buildCard(id, expiresAt.toISOString());
     await c.query(
       `INSERT INTO pending_actions (id, user_id, kind, payload, expires_at)
