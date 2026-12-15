@@ -18,7 +18,9 @@ import * as mocks from "@/lib/clinic-mocks";
  * The ONLY module screens use to talk to the clinic backend.
  * Set NEXT_PUBLIC_USE_MOCKS=true to run the UI against in-memory fixtures (no API/DB needed).
  */
-export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
+export const USE_MOCKS =
+  process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PUBLIC_USE_MOCKS === "true";
 
 function qs(params: Record<string, string | undefined>) {
   const s = new URLSearchParams();
@@ -46,7 +48,10 @@ export function getAppointmentHistory(id: string): Promise<ChangeLogEntry[]> {
   return api<ChangeLogEntry[]>(`/api/appointments/${id}/history`);
 }
 
-export function getSlots(doctorId: string, date: string): Promise<SlotsResponse> {
+export function getSlots(
+  doctorId: string,
+  date: string,
+): Promise<SlotsResponse> {
   if (USE_MOCKS) return mocks.getSlots(doctorId, date);
   return api<SlotsResponse>(`/api/slots${qs({ doctorId, date })}`);
 }
@@ -128,7 +133,7 @@ export async function streamChat(
     });
   } catch {
     return void (await fail(
-      "Could not reach the server. Check your connection. Your appointments have not been changed.",
+      "Could not reach the server. Check your connection. Check your appointments before retrying.",
     ));
   }
   if (!res.ok || !res.body) {
@@ -136,8 +141,8 @@ export async function streamChat(
     const text =
       res.status === 429
         ? "You are sending messages too quickly. Please wait a moment and try again."
-        : (json?.error?.message as string | undefined) ??
-          "Something went wrong. Your appointments have not been changed. Please try again.";
+        : ((json?.error?.message as string | undefined) ??
+          "Something went wrong. Check your appointments before retrying. Please try again.");
     return void (await onEvent({
       type: "error",
       code: res.status === 429 ? "RATE_LIMITED" : "BAD_REQUEST",
@@ -176,12 +181,12 @@ export async function streamChat(
   } catch {
     if (!gotFinal)
       await fail(
-        "The connection was interrupted. Your appointments have not been changed. Please try again.",
+        "The connection was interrupted. Check your appointments before retrying. Please try again.",
       );
     return;
   }
   if (!gotFinal)
     await fail(
-      "The assistant did not finish its reply. Your appointments have not been changed. Please try again.",
+      "The assistant did not finish its reply. Check your appointments before retrying. Please try again.",
     );
 }

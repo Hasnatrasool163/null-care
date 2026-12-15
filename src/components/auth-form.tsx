@@ -58,7 +58,7 @@ export function AuthForm() {
           setFailed("Choose a demo account to preview the app.");
           return;
         }
-        location.assign("/preview?account=" + values.email.split("@")[0]);
+        router.replace("/preview?account=" + values.email.split("@")[0]);
         return;
       }
       const user = await api<SessionUser>("/api/auth/login", {
