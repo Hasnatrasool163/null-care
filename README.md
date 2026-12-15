@@ -28,7 +28,7 @@ AI-powered appointment booking, rescheduling, and schedule management assistant 
   - **Reset Demo Data**: One-click transactional reset restoring the exact 3 seeded appointments and clearing chats/logs in under 2 seconds.
 - 👨‍⚕️ **Doctor Schedule View (`/schedule`)**: Read-only view of each doctor's own appointments grouped by date.
 - 📅 **Add to Calendar (`.ics`)**: One-click RFC 5545 calendar download with `Asia/Karachi` timezone and a 1-day `VALARM` reminder.
-- 🎙️ **Voice Dictation & Responsive UI**: Optional browser speech-to-text dictation in the composer, mobile-friendly tabbed layout down to `360px`, and accessible `aria-live` status updates.
+- 🎙️ **Voice Dictation & Responsive UI**: Optional English dictation in the composer (requires microphone permission and may send audio to the browser’s speech service), editable transcripts, mobile-friendly tabbed layout down to `360px`, and accessible `aria-live` status updates.
 
 ---
 
@@ -91,9 +91,11 @@ Fill in `DATABASE_URL`, `SESSION_SECRET`, and at least one AI key (`OPENROUTER_A
 
 ### 2. Migrate & Seed Database
 
+Create the configured PostgreSQL schema before migrating. Use a disposable database for resets and verification. They replace appointments and clear conversations.
+
 ```bash
 npm run db:migrate      # applies db/migrations/*.sql in order
-npm run db:seed         # seeds the 8 demo accounts, 3 doctors, and 3 appointments
+npm run db:seed         # seeds the 8 demo accounts and 3 doctors
 npm run db:reset-demo   # resets appointments, chats, logs, and pending actions to the 3 seed rows
 ```
 
@@ -103,7 +105,7 @@ npm run db:reset-demo   # resets appointments, chats, logs, and pending actions 
 npm run dev
 ```
 
-Open `http://localhost:3000/login` (or `NEXT_PUBLIC_USE_MOCKS=true npm run dev` for UI-only preview without a backend).
+Open `http://localhost:3000/login`. Select a demo account to fill the sign-in form. All three workspaces use authenticated clinic APIs. The appointment controls remain available if the AI provider is offline.
 
 ### 4. Verify & Build
 

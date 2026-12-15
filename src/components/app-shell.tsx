@@ -10,15 +10,12 @@ import { ROLE_LABEL, type SessionUser } from "@/shared/schemas/auth";
 export function AppShell({
   user,
   children,
-  preview = false,
 }: {
   user: SessionUser;
   children: React.ReactNode;
-  preview?: boolean;
 }) {
   const [expired, setExpired] = useState(false);
   useEffect(() => {
-    if (preview) return;
     const channel =
       typeof BroadcastChannel !== "undefined"
         ? new BroadcastChannel("shifacare-session")
@@ -43,7 +40,7 @@ export function AppShell({
       window.removeEventListener("pageshow", validate);
       document.removeEventListener("visibilitychange", validate);
     };
-  }, [user.id, user.role, preview]);
+  }, [user.id, user.role]);
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
@@ -59,8 +56,8 @@ export function AppShell({
   async function logout() {
     setBusy(true);
     try {
-      if (!preview) await api("/api/auth/logout", { method: "POST" });
-      if (!preview && typeof BroadcastChannel !== "undefined") {
+      await api("/api/auth/logout", { method: "POST" });
+      if (typeof BroadcastChannel !== "undefined") {
         const channel = new BroadcastChannel("shifacare-session");
         channel.postMessage("logout");
         channel.close();
@@ -107,10 +104,7 @@ export function AppShell({
             </span>
             <div className="mr-1 text-xs sm:mr-4 sm:text-sm">
               <strong className="font-semibold">{user.name}</strong>
-              <div className="hint text-xs">
-                {ROLE_LABEL[user.role]}
-                {preview ? " · Preview" : ""}
-              </div>
+              <div className="hint text-xs">{ROLE_LABEL[user.role]}</div>
             </div>
             <button
               className="action"
