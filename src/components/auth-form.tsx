@@ -87,7 +87,7 @@ export function AuthForm() {
       <section className="flex flex-col justify-between overflow-hidden bg-[#104c49] text-white">
         <div className="lineup justify-between px-5 py-5 sm:px-10 lg:px-[11%] lg:pt-12">
           <strong className="lineup text-lg tracking-tight sm:text-2xl">
-            <BrandLogo className="size-9" /> {BRAND.name}
+            <BrandLogo onDark className="size-9" /> {BRAND.name}
           </strong>
           <span className="text-teal-50">
             <ClinicDate />
