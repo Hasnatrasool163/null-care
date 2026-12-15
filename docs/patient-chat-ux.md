@@ -54,3 +54,30 @@ Use action-specific labels for booking and cancellation. For cancellation use Ke
 - Use a polite live region for stage changes, not each elapsed second, token or interim transcript. Keep keyboard focus in the composer unless the patient opens another control.
 - Give Stop, Discard and Send separate labels and touch targets. Avoid relying on motion or colour. At 360px keep the recording controls above the keyboard.
 - When the patient scrolls up, preserve their reading position and show a New message shortcut. Keep results in chat even after temporary notifications disappear.
+
+## Running English dictation
+
+Use localhost or HTTPS. When the clinic server has no speech runtime configured, supported browsers use their own speech service. The composer identifies the service before recording. Typed chat supports English and Roman Urdu.
+
+For clinic-hosted speech, run these commands from the project root under the same account that runs Next.js.
+
+```sh
+uv venv .venv-voice
+uv pip install --python .venv-voice/bin/python faster-whisper==1.2.1
+.venv-voice/bin/python -c 'from faster_whisper import WhisperModel; WhisperModel("base.en", device="cpu", compute_type="int8")'
+```
+
+Set `CLINIC_SPEECH_PYTHON=.venv-voice/bin/python` in the ignored `.env.local` and restart the app. The Node server needs access to the Python interpreter, the cached model and `scripts/transcribe.py`. The patient’s browser records up to 30 seconds. Stop or the time limit sends the clip to the signed-in patient endpoint. Discard during recording releases the mic without uploading. The server transcribes in memory. Review and edit the resulting draft before pressing Send.
+
+## Regression checklist
+
+Use a disposable seeded clinic for the booking tests. The verification scripts change appointments and reset demo records. Live AI checks use provider quota.
+
+| Area | Check |
+| --- | --- |
+| English and Roman Urdu | Run `npm run verify:ai` against the test server. Check date and time interpretation, ambiguous requests, alternatives, no-op changes, confirmation, refusal, privacy and emergency responses. |
+| Chat feedback | Watch for pinned progress during a lookup and availability check. Expand Assistant activity after a reply. Reload to verify that messages and proposal states survive. Transient progress should clear. |
+| Appointment consistency | Run `npm run verify` and the browser suite in the README. Check the patient receipt, reception list and doctor schedule after a change. |
+| English voice | With Playwright and Chromium installed, run `PORT=3100 node tests/voice-browser.mjs /path/to/fixture.wav` against the local speech server. Use a two-second English WAV saying “Move my appointment to Friday at eleven.” The test checks review, undo, discard and simulated permission denial at 360px. |
+| Physical devices | Manually check a quiet mic, background noise, Bluetooth input, OS permissions, switching tabs, the 30-second cutoff and a phone keyboard. Verify the input meter responds to speech. |
+| Accessibility and recovery | Check focus and announcements with a screen reader. Interrupt the connection during saving, verify the saved result after reconnecting and check that a second save never occurs. |

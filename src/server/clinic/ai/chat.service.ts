@@ -128,6 +128,9 @@ async function freeSlotsAhead(
 }
 
 async function send(ctx: Ctx, out: Out): Promise<void> {
+  if (out.kind !== "EMERGENCY" && out.kind !== "ERROR") {
+    ctx.emit({ type: "status", text: ctx.lang === "roman_urdu" ? "Jawab tayyar ho raha hai…" : "Preparing your reply…" });
+  }
   const saved = await saveChatMessage(ctx.user.id, {
     role: "assistant",
     text: out.text,
@@ -408,14 +411,26 @@ async function dispatchIntent(
   intent: Intent,
   userText: string,
 ): Promise<void> {
-  const lang: Lang = intent.language === "roman_urdu" || ctx.lang === "roman_urdu" ? "roman_urdu" : "en";
+  const explicitEnglish = /\b(my|please|show|would|can you|i need|i want)\b/i.test(userText);
+  const lang: Lang = ctx.lang === "roman_urdu" || (!explicitEnglish && intent.language === "roman_urdu") ? "roman_urdu" : "en";
   ctx.lang = lang;
   // Never guess a clock time when the patient only gave a dayPart (morning/subah, afternoon, evening).
   if (intent.dayPart && intent.hour !== null && !HAS_EXPLICIT_TIME.test(userText)) {
     intent = { ...intent, hour: null, minute: null, meridiem: null };
   }
-  const cal = new Set(buildCalendar(21).map((c) => c.date));
-  let date = intent.date && cal.has(intent.date) ? intent.date : null;
+  const calendar = buildCalendar(21);
+  let date = calendar.find((day) => day.date === intent.date)?.date ?? null;
+  // A model can pick the following week for a bare weekday. Only correct
+  // an unambiguous weekday if the model already chose that day of the week.
+  const weekdays = userText.match(/\b(?:next\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b/gi);
+  const qualified = /\b(?:last|following|week|aglay?|agli|pichl\w*|after|before|except|instead of|\d{4}|\d{1,2}(?:st|nd|rd|th)|jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*)\b|\d[/-]\d/i;
+  if (date && weekdays?.length === 1 && !qualified.test(userText)) {
+    const label = weekdays[0].toLowerCase().replace(/\s+/, " ");
+    const expected = calendar.find((day) => day.labels.some((item) => item.toLowerCase() === label));
+    if (expected && expected.weekday === calendar.find((day) => day.date === date)?.weekday) {
+      date = expected.date;
+    }
+  }
   const { pending } = ctx;
 
   switch (intent.intent) {
@@ -551,9 +566,10 @@ export async function handleChatMessage(
     const recent = [...recentAll]
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .filter((m) => m.id !== userMsg.id);
-    if (lang === "en" && text.trim().split(/\s+/).length <= 3) {
-      if (recent.filter((m) => m.role === "user").slice(-3).some((m) => detectLang(m.text) === "roman_urdu"))
-        lang = "roman_urdu";
+    // Only a language-neutral time inherits the previous turn's language.
+    if (/^\s*\d{1,2}(:\d{2})?\s*(am|pm)?[.!]?\s*$/i.test(text)) {
+      const previous = recent.filter((m) => m.role === "user").at(-1);
+      if (previous) lang = detectLang(previous.text);
     }
     Object.assign(ctx, { lang, pending, doctors, upcoming, recent });
 

@@ -9,7 +9,6 @@ import {
   CalendarX2,
   ArrowUpRight,
   Phone,
-  LoaderCircle,
 } from "lucide-react";
 import {
   proposeChange,
@@ -26,6 +25,7 @@ import type {
   ProposeRequest,
 } from "@/shared/schemas/clinic";
 import { api } from "@/lib/api-client";
+import { AssistantActivity } from "./assistant-activity";
 import { Composer } from "./composer";
 import { WaitButton } from "./waitlist";
 import { Visits } from "./visits";
@@ -61,6 +61,8 @@ export function Patient({ name }: { name: string }) {
   const [tab, setTab] = useState(false);
   const [draft, edit] = useState("");
   const [progress, setProgress] = useState("");
+  const [steps, setSteps] = useState<string[]>([]);
+  const [completed, setCompleted] = useState<{ id: string; steps: string[] }>();
   const [uncertain, setUncertain] = useState(false);
   const [updated, setUpdated] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -161,6 +163,7 @@ export function Patient({ name }: { name: string }) {
     } catch {
       setUncertain(true);
     } finally {
+      setSteps([]);
       setProgress("");
       setSlow(false);
     }
@@ -188,12 +191,13 @@ export function Patient({ name }: { name: string }) {
       { queryKey: ["conversation"] },
       { silent: true, revert: false },
     );
+    setSteps([]);
     setProgress(
       card
         ? yes
           ? "Saving your change…"
           : "Keeping your appointments unchanged…"
-        : "Reading your message…",
+        : "Sending your message…",
     );
     try {
       if (card) {
@@ -225,11 +229,16 @@ export function Patient({ name }: { name: string }) {
         if (result.status === "DONE") setUpdated(true);
       } else {
         append(line(text, "user"));
+        const observed = new Set<string>();
         await streamChat(
           text,
           (event) => {
-            if (event.type === "status") setProgress(event.text);
-            else if (event.type === "message") {
+            if (event.type === "status") {
+              observed.add(event.text);
+              setSteps([...observed]);
+              setProgress(event.text);
+            } else if (event.type === "message") {
+              setCompleted({ id: event.message.id, steps: [...observed] });
               append(event.message);
               if (last?.card?.state === "PENDING") {
                 void history.refetch();
@@ -239,9 +248,11 @@ export function Patient({ name }: { name: string }) {
               if (last?.card?.state === "PENDING") setUncertain(true);
             }
           },
-          AbortSignal.timeout(45000),
+          AbortSignal.timeout(60000),
         );
       }
+      setSteps([]);
+      setProgress("Refreshing appointments…");
       void client.invalidateQueries({ queryKey: ["waitlist"] });
       if (card) void history.refetch();
       const before = client.getQueryData(["visits"]);
@@ -251,6 +262,7 @@ export function Patient({ name }: { name: string }) {
     } catch {
       setUncertain(true);
     } finally {
+      setSteps([]);
       setProgress("");
       setSlow(false);
     }
@@ -388,6 +400,22 @@ export function Patient({ name }: { name: string }) {
                         </div>
                       ) : (
                         <>
+                          {completed?.id === m.id &&
+                            completed.steps.length > 1 && (
+                              <details className="text-muted-foreground mb-2 text-xs">
+                                <summary>
+                                  Assistant activity · {completed.steps.length}{" "}
+                                  steps
+                                </summary>
+                                <ol className="border-primary/30 mt-2 space-y-1 border-l-2 pl-3">
+                                  {completed.steps.map((step) => (
+                                    <li key={step}>
+                                      {step.replace(/(\.{3}|…)$/, "")}
+                                    </li>
+                                  ))}
+                                </ol>
+                              </details>
+                            )}
                           <p
                             className={
                               m.kind === "ERROR"
@@ -468,15 +496,8 @@ export function Patient({ name }: { name: string }) {
               )}
             </div>
           )}
-          <div role="status" className="hint mt-3">
-            {busy && (
-              <div className="lineup">
-                <LoaderCircle size={16} className="shrink-0 animate-spin" />
-                {progress} {slow && "This is taking longer than usual."}
-              </div>
-            )}
-          </div>
         </div>
+        <AssistantActivity progress={progress} steps={steps} slow={slow} />
         {jump && (
           <button
             className="action self-center"
@@ -501,7 +522,12 @@ export function Patient({ name }: { name: string }) {
           draft={draft}
           edit={edit}
           busy={busy || uncertain || !history.data}
-          visible={!tab && !picker}
+          visible={
+            !picker &&
+            (!tab ||
+              (typeof window !== "undefined" &&
+                window.matchMedia("(min-width: 1024px)").matches))
+          }
           send={() => {
             request(draft.trim());
             edit("");
