@@ -70,19 +70,25 @@ export async function checkRateLimit(
   windowMs: number,
 ) {
   const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
-  const [row] = await query<{ n: number }>(
-    `WITH pruned AS (
-       DELETE FROM rate_limit_hits
-       WHERE key = $1 AND created_at < now() - ($2 || ' seconds')::interval
-     ),
-     ins AS (
-       INSERT INTO rate_limit_hits (key) VALUES ($1) RETURNING 1
-     )
-     SELECT count(*)::int AS n
-     FROM rate_limit_hits
-     WHERE key = $1 AND created_at >= now() - ($2 || ' seconds')::interval`,
-    [key, windowSec],
-  );
+  const shouldPrune = Math.random() < 0.05;
+  const sql = shouldPrune
+    ? `WITH pruned AS (
+         DELETE FROM rate_limit_hits
+         WHERE key = $1 AND created_at < now() - ($2 || ' seconds')::interval
+       ),
+       ins AS (
+         INSERT INTO rate_limit_hits (key) VALUES ($1) RETURNING 1
+       )
+       SELECT count(*)::int AS n
+       FROM rate_limit_hits
+       WHERE key = $1 AND created_at >= now() - ($2 || ' seconds')::interval`
+    : `WITH ins AS (
+         INSERT INTO rate_limit_hits (key) VALUES ($1) RETURNING 1
+       )
+       SELECT count(*)::int AS n
+       FROM rate_limit_hits
+       WHERE key = $1 AND created_at >= now() - ($2 || ' seconds')::interval`;
+  const [row] = await query<{ n: number }>(sql, [key, windowSec]);
   // Existing rows in window + the newly inserted row
   if ((row?.n ?? 0) + 1 > max) throw Errors.tooMany();
 }

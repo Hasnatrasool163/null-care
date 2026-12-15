@@ -67,7 +67,8 @@ function History({ visit: a }: { visit: Appointment }) {
   const history = useQuery({
     queryKey: ["history", a.id],
     queryFn: () => getAppointmentHistory(a.id),
-    refetchInterval: 10000,
+    staleTime: 5000,
+    refetchInterval: 20000,
   });
   return (
     <DialogContent
@@ -123,7 +124,8 @@ function Slots({
   const q = useQuery({
     queryKey: ["slots", doctor.id, date],
     queryFn: () => getSlots(doctor.id, date),
-    refetchInterval: 10000,
+    staleTime: 5000,
+    refetchInterval: 20000,
     refetchOnWindowFocus: true,
   });
   return (
