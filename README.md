@@ -157,3 +157,11 @@ Use a disposable PostgreSQL database with the default clinic date. The browser s
   - Free-tier AI provider rate limits and cold starts can cause occasional latency on the first request; deterministic guards handle emergency, privacy, and yes/no confirmations with zero AI calls.
   - Clinic clock is fixed to `2026-12-15 09:00` by design for deterministic evaluation.
   - Waitlist UI/API (`waitlist` table exists in schema) is not exposed in this release.
+
+---
+
+## 🚦 Lighthouse Testing
+
+Audited in Chrome DevTools Lighthouse on `http://localhost:3000/` with **100/100** across **Performance**, **Accessibility**, **Best Practices**, and **SEO** (plus **2/2** Agentic Browsing).
+
+![Lighthouse Audit Report](docs/lighthouse-report.jpg)
