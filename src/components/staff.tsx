@@ -7,7 +7,6 @@ import {
   getSlots,
   getAppointmentHistory,
   resetDemoData,
-  USE_MOCKS,
 } from "@/lib/clinic-api";
 import type { Appointment, ClinicInfo, Doctor } from "@/shared/schemas/clinic";
 import { Dialog, DialogTrigger, DialogClose, DialogContent } from "./ui/dialog";
@@ -329,7 +328,6 @@ export function Staff({ doctor }: { doctor?: string }) {
   const upcoming = appointments.filter(
     (a) =>
       a.status === "BOOKED" &&
-      (!USE_MOCKS || a.doctorName.includes(doctor ?? "")) &&
       a.date + a.time >=
         (clinic.data?.today ?? "") + (clinic.data?.nowTime ?? ""),
   );

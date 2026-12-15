@@ -399,7 +399,7 @@ export function Patient({ name }: { name: string }) {
           "min-h-0 overflow-y-auto pb-2 lg:block " + (tab ? "block" : "hidden")
         }
       >
-        <Visits name={name} ask={fill} />
+        <Visits ask={fill} />
       </aside>
     </div>
   );

@@ -9,22 +9,14 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { downloadCalendar, USE_MOCKS } from "@/lib/clinic-api";
+import { downloadCalendar } from "@/lib/clinic-api";
 import { Loading, Retry, useClinic, useVisits, longDate } from "./clinic";
 import type { Appointment } from "@/shared/schemas/clinic";
 
-export function Visits({
-  name,
-  ask,
-}: {
-  name: string;
-  ask: (text: string) => void;
-}) {
+export function Visits({ ask }: { ask: (text: string) => void }) {
   const clinic = useClinic(),
     visits = useVisits();
-  const all = (visits.data ?? []).filter(
-    (a) => !USE_MOCKS || a.patientName === name,
-  );
+  const all = visits.data ?? [];
   const upcoming = all.filter(
     (a) =>
       a.status === "BOOKED" &&
