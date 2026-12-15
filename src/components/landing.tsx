@@ -57,7 +57,7 @@ const PROMISES = [
   },
   {
     title: "It ends up in your calendar",
-    body: "Download any visit as a calendar file in Pakistan time, with a reminder the day before.",
+    body: "Download a calendar invite (.ics) in Pakistan time with the clinic address and a reminder the day before. It opens in Apple, Google or Outlook Calendar.",
   },
 ] as const;
 
