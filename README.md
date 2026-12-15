@@ -39,6 +39,28 @@ AI-powered appointment booking, rescheduling, and schedule management assistant 
 
 ---
 
+## 📸 Screenshots
+
+### Landing Page (`/`)
+![ShifaCare landing page](docs/screenshots/01-landing.png)
+
+### Login & Demo Accounts (`/login`)
+![Login page with demo accounts](docs/screenshots/02-login.png)
+
+### Patient AI Booking Assistant (`/chat`)
+![Patient AI booking assistant and appointments](docs/screenshots/03-patient-chat.png)
+
+### Reception Dashboard — Appointments Table (`/reception`)
+![Reception dashboard appointments table](docs/screenshots/04-reception-table.png)
+
+### Reception Dashboard — Day Schedule Grid (`/reception`)
+![Reception day schedule slot grid](docs/screenshots/05-reception-day-schedule.png)
+
+### Doctor Read-Only Schedule (`/schedule`)
+![Doctor read-only schedule](docs/screenshots/06-doctor-schedule.png)
+
+---
+
 ## 🔑 Demo Accounts & Seeded Schedule
 
 All 8 seeded accounts share the password **`Demo123!`** (sign-up is disabled; emails are lowercase).
