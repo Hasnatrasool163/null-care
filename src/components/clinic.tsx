@@ -43,12 +43,50 @@ export function longDate(date: string) {
     timeZone: "UTC",
   });
 }
-export function Loading() {
+export function ScheduleSkeleton() {
   return (
-    <div role="status" className="space-y-3 p-4">
-      <span className="sr-only">Loading…</span>
-      <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-12 w-full rounded-xl" />
+    <div role="status" className="space-y-5">
+      <span className="sr-only">Loading schedule…</span>
+      {[0, 1].map((card) => (
+        <section key={card} className="surface">
+          <div className="p-5">
+            <Skeleton className="h-6 w-52 rounded-full" />
+          </div>
+          {[0, 1].map((row) => (
+            <div
+              key={row}
+              className="flex flex-wrap items-center gap-4 border-t p-5"
+            >
+              <Skeleton className="h-6 w-16 rounded-full" />
+              <Skeleton className="h-4 w-36 rounded-full" />
+              <Skeleton className="h-4 w-48 rounded-full" />
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+export function PickerSkeleton({ times = false }: { times?: boolean }) {
+  return (
+    <div role="status">
+      <span className="sr-only">
+        Loading {times ? "available times" : "visit options"}…
+      </span>
+      {times ? (
+        <div className="grid grid-cols-3 gap-2">
+          {Array.from({ length: 9 }, (_, i) => (
+            <Skeleton key={i} className="h-10 rounded-xl" />
+          ))}
+        </div>
+      ) : (
+        [0, 1].map((i) => (
+          <div key={i} className="mb-4 space-y-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+          </div>
+        ))
+      )}
     </div>
   );
 }

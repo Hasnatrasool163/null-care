@@ -1,4 +1,5 @@
 "use client";
+import { useNavigation } from "./navigation";
 import { useRef, useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -95,6 +96,18 @@ export function Patient({ name }: { name: string }) {
     edit(text);
     requestAnimationFrame(() => document.getElementById("message")?.focus());
   }
+  useNavigation((action) => {
+    if (action === "BOOK" || action === "RESCHEDULE" || action === "CANCEL") {
+      choose({ kind: action });
+      return;
+    }
+    setTab(action !== "chat");
+    setUpdated(false);
+    requestAnimationFrame(() => {
+      if (action === "chat") document.getElementById("message")?.focus();
+      else document.getElementById(action)?.scrollIntoView({ block: "start" });
+    });
+  });
   function choose(action: Picker) {
     if (busy || uncertain) {
       setTab(false);

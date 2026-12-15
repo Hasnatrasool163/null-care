@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { LogOut, WifiOff } from "lucide-react";
 import { toast } from "sonner";
-import { BrandLogo } from "./brand-logo";
+import { Navigation } from "./navigation";
 import { ClinicDate } from "./clinic";
 import { api, ApiClientError } from "@/lib/api-client";
 import { ROLE_LABEL, type SessionUser } from "@/shared/schemas/auth";
@@ -84,17 +84,14 @@ export function AppShell({
       </main>
     );
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="bg-card border-b">
-        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-8 sm:py-4">
-          <div className="lineup text-lg font-semibold tracking-tight sm:text-xl">
-            <BrandLogo className="size-8 sm:size-10" />
-            ShifaCare
-          </div>
-          <div className="text-muted-foreground order-last flex w-full justify-center md:order-none md:w-auto">
+    <Navigation
+      role={user.role}
+      account={
+        <>
+          <div className="text-muted-foreground order-last flex w-full justify-center xl:order-none xl:w-auto">
             <ClinicDate />
           </div>
-          <div className="lineup">
+          <div className="lineup ml-auto">
             <span className="tag hidden size-10 justify-center text-sm sm:flex">
               {user.name
                 .split(" ")
@@ -102,7 +99,7 @@ export function AppShell({
                 .slice(-2)
                 .join("")}
             </span>
-            <div className="mr-1 text-xs sm:mr-4 sm:text-sm">
+            <div className="mr-1 hidden text-xs sm:mr-4 sm:block sm:text-sm">
               <strong className="font-semibold">{user.name}</strong>
               <div className="hint text-xs">{ROLE_LABEL[user.role]}</div>
             </div>
@@ -116,8 +113,9 @@ export function AppShell({
               <span className="hidden sm:inline">Log out</span>
             </button>
           </div>
-        </div>
-      </header>
+        </>
+      }
+    >
       {offline && (
         <div
           role="alert"
@@ -126,9 +124,9 @@ export function AppShell({
           <WifiOff size={16} /> Offline · Information may be out of date
         </div>
       )}
-      <main className="mx-auto min-h-0 w-full max-w-[1360px] flex-1 px-3 py-3 sm:px-8 sm:py-6">
+      <main className="mx-auto min-h-0 w-full max-w-[1360px] flex-1 overflow-y-auto px-3 py-3 sm:px-8 sm:py-6">
         {children}
       </main>
-    </div>
+    </Navigation>
   );
 }
