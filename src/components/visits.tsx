@@ -11,16 +11,17 @@ import {
 import { toast } from "sonner";
 import { downloadCalendar } from "@/lib/clinic-api";
 import { Loading, Retry, useClinic, useVisits, longDate } from "./clinic";
+import type { Picker } from "./visit-picker";
 import type { Appointment } from "@/shared/schemas/clinic";
 
-export function Visits({ ask }: { ask: (text: string) => void }) {
+export function Visits({ ask }: { ask: (action: Picker) => void }) {
   const clinic = useClinic(),
     visits = useVisits();
   const all = visits.data ?? [];
   const upcoming = all.filter(
     (a) =>
       a.status === "BOOKED" &&
-      a.date + a.time >=
+      a.date + a.time >
         (clinic.data?.today ?? "") + (clinic.data?.nowTime ?? ""),
   );
   const past = all.filter((a) => !upcoming.includes(a));
@@ -53,33 +54,14 @@ export function Visits({ ask }: { ask: (text: string) => void }) {
         <div className="flex flex-wrap gap-2">
           <button
             className="action flex-1"
-            onClick={() =>
-              ask(
-                "Move my appointment with " +
-                  a.doctorName +
-                  " on " +
-                  longDate(a.date) +
-                  " at " +
-                  a.time +
-                  " to ",
-              )
-            }
+            onClick={() => ask({ kind: "RESCHEDULE", visit: a })}
           >
             <CalendarClock size={15} />
             Reschedule
           </button>
           <button
             className="action"
-            onClick={() =>
-              ask(
-                "Cancel my appointment with " +
-                  a.doctorName +
-                  " on " +
-                  longDate(a.date) +
-                  " at " +
-                  a.time,
-              )
-            }
+            onClick={() => ask({ kind: "CANCEL", visit: a })}
           >
             <X size={14} />
             Cancel
@@ -122,10 +104,7 @@ export function Visits({ ask }: { ask: (text: string) => void }) {
         ) : (
           <div className="hint mt-4 space-y-3">
             <p>No upcoming appointments.</p>
-            <button
-              className="action"
-              onClick={() => ask("Book an appointment")}
-            >
+            <button className="action" onClick={() => ask({ kind: "BOOK" })}>
               Book a visit
             </button>
           </div>
@@ -158,7 +137,7 @@ export function Visits({ ask }: { ask: (text: string) => void }) {
             <button
               key={d.id}
               className="group hover:text-primary flex w-full items-center gap-3 border-b py-4 text-left last:border-0 last:pb-0"
-              onClick={() => ask("Book an appointment with " + d.name + " ")}
+              onClick={() => ask({ kind: "BOOK", doctorId: d.id })}
             >
               <span className="tag group-hover:bg-primary size-10 shrink-0 justify-center text-sm group-hover:text-white">
                 {d.name
