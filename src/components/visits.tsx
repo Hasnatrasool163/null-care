@@ -8,13 +8,31 @@ import {
   CalendarClock,
   X,
 } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { Offers } from "./waitlist";
 import { toast } from "sonner";
 import { downloadCalendar } from "@/lib/clinic-api";
-import { DoctorsSkeleton, longDate, Retry, useClinic, useVisits, VisitsSkeleton } from "./clinic";
+import {
+  DoctorsSkeleton,
+  longDate,
+  Retry,
+  useClinic,
+  useVisits,
+  VisitsSkeleton,
+} from "./clinic";
 import type { Picker } from "./visit-picker";
 import type { Appointment } from "@/shared/schemas/clinic";
 
+const subscribe = () => () => {};
+
 export function Visits({ ask }: { ask: (action: Picker) => void }) {
+  // The shell can finish fetching clinic data before this streamed section hydrates.
+  // Keep the server's doctor skeleton for the initial hydration render.
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const clinic = useClinic(),
     visits = useVisits();
   const all = visits.data ?? [];
@@ -76,7 +94,7 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
               )
             }
           >
-            <CalendarPlus size={17} />
+            <CalendarPlus size={17} /> Add to calendar
           </button>
         </div>
       </div>
@@ -89,6 +107,36 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
           <CalendarDays size={19} className="text-primary" />
           My appointments
         </h2>
+        <details className="mt-4 rounded-xl border p-3 text-sm">
+          <summary className="text-primary cursor-pointer font-medium">
+            Book or change without chat
+          </summary>
+          <p className="hint my-2">
+            Choose a visit or find a free time. Review the details before
+            confirming.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button className="action" onClick={() => ask({ kind: "BOOK" })}>
+              New booking
+            </button>
+            {!!upcoming.length && (
+              <>
+                <button
+                  className="action"
+                  onClick={() => ask({ kind: "RESCHEDULE" })}
+                >
+                  Move a visit
+                </button>
+                <button
+                  className="action"
+                  onClick={() => ask({ kind: "CANCEL" })}
+                >
+                  Cancel a visit
+                </button>
+              </>
+            )}
+          </div>
+        </details>
         {visits.isPending || clinic.isPending ? (
           <VisitsSkeleton />
         ) : visits.isError || clinic.isError ? (
@@ -123,12 +171,13 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
           </details>
         )}
       </section>
+      <Offers ask={ask} />
       <section id="doctors" className="surface p-5">
         <h2 className="heading lineup">
           <Stethoscope className="text-primary" size={20} />
           Our doctors
         </h2>
-        {clinic.isPending ? (
+        {!hydrated || clinic.isPending ? (
           <DoctorsSkeleton />
         ) : clinic.isError ? (
           <Retry what="doctors" retry={() => clinic.refetch()} />

@@ -104,7 +104,7 @@ async function resolveAppointment(
 
 export async function planBook(
   user: SessionUser,
-  input: { doctorId: string; date: string; time: string; reason?: string | null; bookedFor?: string | null },
+  input: { lang?: "roman_urdu" | "en"; doctorId: string; date: string; time: string; reason?: string | null; bookedFor?: string | null },
 ): Promise<ProposeResult> {
   const doctor = await repo.getDoctor(input.doctorId);
   if (!doctor) throw Errors.badRequest("Unknown doctor");
@@ -113,7 +113,7 @@ export async function planBook(
   const card = await createPending({
     userId: user.id,
     kind: "BOOK",
-    payload: { doctorId: doctor.id, date: input.date, time: input.time, reason: input.reason ?? null, bookedFor: input.bookedFor ?? null },
+    payload: { lang: input.lang, doctorId: doctor.id, date: input.date, time: input.time, reason: input.reason ?? null, bookedFor: input.bookedFor ?? null },
     buildCard: (pendingId, expiresAt): ConfirmationCard => ({
       pendingId, kind: "BOOK", doctorName: doctor.name, speciality: doctor.speciality,
       new: { date: input.date, time: input.time, label: slotLabel(input.date, input.time) },
@@ -126,7 +126,7 @@ export async function planBook(
 
 export async function planReschedule(
   user: SessionUser,
-  input: { appointmentId?: string; date?: string; time?: string },
+  input: { lang?: "roman_urdu" | "en"; appointmentId?: string; date?: string; time?: string },
 ): Promise<ProposeResult> {
   const r = await resolveAppointment(user, input.appointmentId);
   if ("rejected" in r) return r.rejected;
@@ -140,7 +140,7 @@ export async function planReschedule(
   const card = await createPending({
     userId: user.id,
     kind: "RESCHEDULE",
-    payload: { appointmentId: appt.id, doctorId: doctor.id, date, time },
+    payload: { lang: input.lang, appointmentId: appt.id, doctorId: doctor.id, date, time },
     buildCard: (pendingId, expiresAt): ConfirmationCard => ({
       pendingId, kind: "RESCHEDULE", doctorName: doctor.name, speciality: doctor.speciality,
       old: { date: appt.date, time: appt.time, label: slotLabel(appt.date, appt.time) },
@@ -154,7 +154,7 @@ export async function planReschedule(
 
 export async function planCancel(
   user: SessionUser,
-  input: { appointmentId?: string },
+  input: { lang?: "roman_urdu" | "en"; appointmentId?: string },
 ): Promise<ProposeResult> {
   const r = await resolveAppointment(user, input.appointmentId);
   if ("rejected" in r) return r.rejected;
@@ -162,7 +162,7 @@ export async function planCancel(
   const card = await createPending({
     userId: user.id,
     kind: "CANCEL",
-    payload: { appointmentId: appt.id, doctorId: appt.doctorId },
+    payload: { lang: input.lang, appointmentId: appt.id, doctorId: appt.doctorId },
     buildCard: (pendingId, expiresAt): ConfirmationCard => ({
       pendingId, kind: "CANCEL", doctorName: appt.doctorName, speciality: appt.speciality,
       old: { date: appt.date, time: appt.time, label: slotLabel(appt.date, appt.time) },

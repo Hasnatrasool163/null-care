@@ -69,6 +69,10 @@ if (process.env.RESET_LOCAL_CLINIC !== "yes")
     const b = await login("Bilal");
     await see(b, /Thursday.*17 December/);
     await click(b.getByRole("complementary"), "Reschedule");
+    assert.match(
+      await b.locator("textarea").inputValue(),
+      /Reschedule.*Nadia.*11:00/,
+    );
     await b.getByRole("dialog").locator("input").fill("2026-12-18");
     await click(b.getByRole("dialog"), "11:00");
     await button(b, "Confirm change").waitFor();
@@ -87,9 +91,22 @@ if (process.env.RESET_LOCAL_CLINIC !== "yes")
     await r.reload();
     await click(r, /Bilal/);
     await see(r, /Rescheduled from/);
+    await see(r, /Source: demo reset/);
+    await r.getByLabel("History action").selectOption("RESCHEDULED");
+    await see(r, /Before · 2026-12-17 11:00/);
+    await see(r, /After · 2026-12-18 11:00/);
+    const historyDownload = r.waitForEvent("download");
+    await click(r, "Export history CSV");
+    assert.equal((await historyDownload).suggestedFilename(), "history.csv");
     await r.keyboard.press("Escape");
     await r.getByLabel("Appointment date").fill("2026-12-18");
     await see(r, "1 appointment");
+    const appointmentsDownload = r.waitForEvent("download");
+    await click(r, "Export CSV");
+    assert.equal(
+      (await appointmentsDownload).suggestedFilename(),
+      "appointments.csv",
+    );
     await click(r, "Day schedule");
     await see(r, "Bilal Hassan");
     await r.getByLabel("Appointment date").fill("2026-12-17");

@@ -136,7 +136,7 @@ export function classifyYesNo(text: string): "YES" | "NO" | null {
 
 // ---------- Language ----------
 const ROMAN_URDU_WORDS = new Set([
-  "kal", "parson", "aaj", "subah", "dopahar", "shaam", "kar", "karo", "kardo",
+  "baje", "saade", "dedh", "dhai", "kal", "parson", "aaj", "subah", "dopahar", "shaam", "kar", "karo", "kardo",
   "badal", "shift", "mansookh", "haan", "han", "ji", "jee", "theek", "thik",
   "nahi", "nahin", "rehne", "mat", "chahiye", "chahie", "chahta", "chahti",
   "mujhe", "mera", "meri", "mere", "main", "mein", "hoon", "hun", "hai",
@@ -153,6 +153,7 @@ const ROMAN_URDU_WORDS = new Set([
 const AMBIGUOUS = new Set(["do", "main", "se", "ke", "ki", "ka", "par", "pe", "bhi", "mil", "kar", "busy", "hun"]);
 
 export function detectLang(text: string): Lang {
+  if (/\b(baje|saade|dedh|dhai|aaj|kal|parson|mansookh)\b/i.test(text)) return "roman_urdu";
   const tokens = norm(text)
     .replace(/[^a-z0-9' ]/g, " ")
     .split(" ")

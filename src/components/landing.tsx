@@ -42,39 +42,39 @@ function initials(name: string): string {
 const FEATURES = [
   {
     icon: Languages,
-    title: "English & Roman Urdu AI",
+    title: "Type or speak your request",
     description:
-      "Patients write naturally—whether in English or Roman Urdu—and the assistant understands doctor, date, day-part, and rescheduling intent.",
+      "Chat in English or Roman Urdu, or dictate in English and edit the transcript. Follow live updates as the assistant checks your request.",
   },
   {
     icon: ShieldCheck,
-    title: "Confirm-before-write cards",
+    title: "Review before you confirm",
     description:
-      "Every booking, reschedule, or cancellation presents a 15-minute confirmation card first. Nothing changes in the schedule until you confirm.",
+      "Check the doctor, date and time the assistant understood. Compare old and new details, then tap Confirm or reply “haan” within 15 minutes.",
   },
   {
     icon: CalendarClock,
-    title: "Conflict-free 30-min grid",
+    title: "Find a time or join the waitlist",
     description:
-      "Strict clinic hours, working-day checks, and atomic database locking prevent double-bookings and automatically suggest the nearest open slots.",
+      "Choose a free 30-minute slot. If someone takes it, pick a nearby time or join the waitlist and check My appointments for openings.",
   },
   {
     icon: Users,
-    title: "Role-based workspaces",
+    title: "Keep everyone up to date",
     description:
-      "Dedicated views for patients, reception staff, and doctors—keeping front-desk oversight, daily schedules, and self-service booking in sync.",
+      "Patients can return to saved chats. Reception sees changes on a live booking board, and doctors see their own daily schedules.",
   },
   {
     icon: CalendarPlus,
-    title: "Audit log & .ics export",
+    title: "Track changes and set reminders",
     description:
-      "Every appointment change records who acted and when in an immutable history log, alongside one-click Asia/Karachi calendar downloads.",
+      "See who changed a visit and when. Download a calendar file with the appointment in Pakistan time and a reminder one day before.",
   },
   {
     icon: Lock,
-    title: "Privacy & safety guardrails",
+    title: "Keep your visits private",
     description:
-      "Deterministic guards catch emergencies immediately, block cross-patient data access, and enforce per-role permissions at the server layer.",
+      "Patients can access only their own bookings. The assistant directs emergency requests to urgent help and leaves diagnosis and medication advice to clinicians.",
   },
 ] as const;
 
@@ -92,7 +92,7 @@ const STEPS = [
   {
     step: "03",
     title: "Confirmed & synced",
-    body: "One tap commits the change atomically, updates reception and doctor schedules, and unlocks .ics export.",
+    body: "Confirm to update the clinic schedule. You can then add the visit to your calendar.",
   },
 ] as const;
 
@@ -101,18 +101,18 @@ const WORKSPACES = [
     role: "Patients",
     route: "/chat",
     icon: AudioLines,
-    summary: "Conversational booking assistant with live appointment sidebar.",
+    summary: "Manage your visits alongside the chat.",
     points: [
       "Book, reschedule, or cancel in plain English or Roman Urdu",
-      "Tap quick-pick slot alternatives when a time is taken",
-      "Download .ics reminders with 24-hour clinic alerts",
+      "Book for a family member or add a reason for your visit",
+      "Move a visit to another day and keep the same time",
     ],
   },
   {
     role: "Reception",
     route: "/reception",
     icon: CalendarCheck2,
-    summary: "Full clinic visibility across doctors, dates, and audit trails.",
+    summary: "Check the clinic board, refreshed every 20 seconds.",
     points: [
       "Filter all appointments by doctor, date, or booking status",
       "Switch to day-grid view to see open vs. booked slots",
@@ -123,7 +123,7 @@ const WORKSPACES = [
     role: "Doctors",
     route: "/schedule",
     icon: Stethoscope,
-    summary: "Focused daily consultation lineup without administrative clutter.",
+    summary: "Review your day in a read-only schedule.",
     points: [
       "View upcoming booked patients grouped cleanly by date",
       "See visit reasons and family booking notes at a glance",
@@ -148,7 +148,7 @@ export function Landing({
     <div className="bg-background text-foreground min-h-dvh">
       {/* Sticky Minimal Header */}
       <header className="bg-background/90 sticky top-0 z-30 border-b backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-5 sm:px-8">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-2 px-3 pt-2 sm:px-8 lg:h-16 lg:pt-0">
           <Link
             href="/"
             className="flex items-center gap-2.5 font-semibold tracking-tight"
@@ -158,7 +158,7 @@ export function Landing({
           </Link>
           <nav
             aria-label="Landing navigation"
-            className="text-muted-foreground hidden items-center gap-7 text-sm font-medium md:flex"
+            className="text-muted-foreground order-last grid w-full grid-cols-2 text-center text-sm font-medium min-[400px]:flex min-[400px]:justify-between lg:order-none lg:w-auto lg:gap-6 [&_a]:py-2.5"
           >
             <a href="#features" className="hover:text-foreground transition-colors">
               Features
@@ -174,7 +174,7 @@ export function Landing({
             </a>
           </nav>
           <div className="flex items-center gap-2.5">
-            <span className="tag hidden sm:inline-flex">
+            <span className="tag hidden sm:inline-flex lg:hidden xl:inline-flex">
               <Clock size={13} />
               {todayLabel}
             </span>
@@ -186,7 +186,7 @@ export function Landing({
         </div>
       </header>
 
-      <main>
+      <main className="[&>section[id]]:scroll-mt-40 min-[400px]:[&>section[id]]:scroll-mt-28 lg:[&>section[id]]:scroll-mt-20">
         {/* Asymmetric Hero Section */}
         <section className="mx-auto max-w-[1200px] px-5 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-24">
           <div className="grid items-center gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-14">
@@ -196,14 +196,14 @@ export function Landing({
                 ShifaCare Family Clinic · Islamabad
               </div>
               <h1 className="text-4xl leading-[1.08] font-semibold tracking-[-0.035em] sm:text-5xl lg:text-[54px]">
-                Clinic scheduling,
+                Book a clinic visit
                 <br />
-                <span className="text-primary">made conversational.</span>
+                <span className="text-primary">in a conversation.</span>
               </h1>
               <p className="text-muted-foreground max-w-xl text-base leading-relaxed sm:text-lg">
                 Book, reschedule, or cancel appointments in English or Roman Urdu
-                with conflict-free 30-minute slots, confirm-before-write safety
-                cards, and synchronized reception and doctor schedules.
+                with the ShifaCare assistant. See available times and review
+                the details before you confirm.
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link href={ctaHref} className="action solid min-h-12 px-6 text-base">
@@ -243,11 +243,11 @@ export function Landing({
                   <div>
                     <p className="text-sm font-semibold">Booking assistant</p>
                     <p className="text-muted-foreground text-xs">
-                      Live confirmation workflow
+                      Example conversation
                     </p>
                   </div>
                 </div>
-                <span className="tag">PKT · Asia/Karachi</span>
+                <span className="tag hidden sm:inline-flex">PKT · Asia/Karachi</span>
               </div>
               <div className="space-y-4 p-5">
                 <div className="flex justify-end">
@@ -265,7 +265,7 @@ export function Landing({
                       visit:
                     </p>
                     <div className="bg-background space-y-3 rounded-2xl border p-4">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="tag">Book appointment</span>
                         <span className="text-muted-foreground text-xs">
                           Expires in 15m
@@ -276,10 +276,10 @@ export function Landing({
                           Dr. Nadia Rehman
                         </p>
                         <p className="text-muted-foreground text-xs">
-                          General Physician · Thu 17 Dec 2026, 11:00
+                          General Physician · Tomorrow at 11:00 AM
                         </p>
                       </div>
-                      <div className="flex gap-2 pt-1">
+                      <div className="flex flex-wrap gap-2 pt-1">
                         <span className="action solid min-h-9 flex-1 text-xs">
                           <Check size={14} />
                           Confirm
@@ -308,13 +308,8 @@ export function Landing({
                 Core features
               </p>
               <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Designed for safe, fast clinic booking
+                From finding a time to getting a reminder
               </h2>
-              <p className="text-muted-foreground text-base">
-                Every request is validated against real doctor schedules and
-                transactional database locks before an appointment is created or
-                modified.
-              </p>
             </div>
             <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map(({ icon: Icon, title, description }) => (

@@ -7,6 +7,7 @@ import type { Exec } from "./clinic.repo";
 export const PENDING_MINUTES = 15;
 
 export type PendingPayload = {
+  lang?: "roman_urdu" | "en";
   appointmentId?: string;
   doctorId: string;
   date?: string;

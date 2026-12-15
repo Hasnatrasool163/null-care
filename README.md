@@ -112,7 +112,7 @@ Open `http://localhost:3000/login`. Select a demo account to fill the sign-in fo
 ### 4. Verify & Build
 
 ```bash
-npm run verify          # 123 API-level checks (0 AI quota): logins, rules, concurrency, privacy, .ics, reset
+npm run verify          # 132 API-level checks (0 AI quota): logins, rules, concurrency, privacy, .ics, reset
 npm run verify:ai       # End-to-end /api/chat AI flow checks (uses AI quota; resets demo data afterwards)
 npm run check           # TypeScript (tsc --noEmit) + ESLint + production build (next build)
 ```
@@ -165,3 +165,19 @@ Use a disposable PostgreSQL database with the default clinic date. The browser s
 Audited in Chrome DevTools Lighthouse on `http://localhost:3000/` with **100/100** across **Performance**, **Accessibility**, **Best Practices**, and **SEO** (plus **2/2** Agentic Browsing).
 
 ![Lighthouse Audit Report](docs/lighthouse-report.jpg)
+  - Waitlist offers refresh while the app is open. They do not reserve slots or send notifications.
+
+## Phase 2 status
+
+Run `npm run db:migrate` before starting the updated app. Migrations 005 and 006 add optional chat metadata. Existing conversations remain readable.
+
+| Feature | Status | Scope |
+| --- | --- | --- |
+| Booking without chat (T1, T3) | Done | Open My appointments → Book or change without chat. Appointment shortcuts also prefill chat. Review and confirm before saving. |
+| Understood as | Done | Shows resolved doctor, date, time and retained time where applicable. No extra model call. Replies without appointment details omit chips. |
+| Roman Urdu (T1, T4) | Partial | Glossary, bilingual outcomes and 15 additional verify:ai phrases implemented. Live model accuracy remains unverified. |
+| Reception (T2) | Done | Filter the appointment table and export CSV. Open a visit to filter its history by action and change date in Pakistan time, inspect before and after, or export matching changes. Seed visits have no creation log and display a demo reset baseline. |
+| Waitlist (T3) | Done | Confirm joining or leaving a booked slot. My appointments shows openings. Booking or moving a visit requires a separate confirmation. Reset clears the list. |
+| Browser voice input | Partial | English dictation inserts an editable draft in supported browsers. Typing stays available. Microphone and speech service availability depend on the device. |
+
+Status describes local implementation. Deployed judge flows and live speech recognition have not been verified for this branch.

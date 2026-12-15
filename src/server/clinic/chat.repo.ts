@@ -56,6 +56,8 @@ const SELECT = `SELECT m.id, m.role, m.text, m.card, m.options, m.quick_replies,
 export async function saveChatMessage(
   userId: string,
   msg: Omit<ChatMessage, "id" | "createdAt">,
+  interpretation?: string[],
+  waitSlot?: SlotOption,
 ): Promise<ChatMessage> {
   const params = [
     userId,
@@ -65,11 +67,13 @@ export async function saveChatMessage(
     msg.options ? JSON.stringify(msg.options) : null,
     msg.quickReplies ? JSON.stringify(msg.quickReplies) : null,
     msg.kind ?? null,
+    interpretation?.length ? interpretation : null,
+    waitSlot ? JSON.stringify(waitSlot) : null,
   ];
   if (!msg.card) {
     const [row] = await query<Row>(
-      `INSERT INTO chat_messages (user_id, role, text, card, options, quick_replies, kind)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO chat_messages (user_id, role, text, card, options, quick_replies, kind, interpretation, wait_slot)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id, role, text, card, options, quick_replies, kind, created_at,
          NULL::text AS p_status, NULL::boolean AS p_expired`,
       params,
@@ -77,8 +81,8 @@ export async function saveChatMessage(
     return toMessage(row);
   }
   const rows = await query<{ id: string }>(
-    `INSERT INTO chat_messages (user_id, role, text, card, options, quick_replies, kind)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    `INSERT INTO chat_messages (user_id, role, text, card, options, quick_replies, kind, interpretation, wait_slot)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
     params,
   );
   const [row] = await query<Row>(`${SELECT} WHERE m.id = $1 AND m.user_id = $2`, [rows[0].id, userId]);

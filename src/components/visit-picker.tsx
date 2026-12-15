@@ -1,4 +1,5 @@
 "use client";
+import { WaitButton } from "./waitlist";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent } from "./ui/dialog";
@@ -239,6 +240,35 @@ export function VisitPicker({
                     </button>
                   ))}
                 </div>
+                {slots.data.slots
+                  .filter(
+                    (s) =>
+                      !s.free &&
+                      date + s.time > info.today + info.nowTime &&
+                      !upcoming.some(
+                        (a) =>
+                          a.doctorId === doctorId &&
+                          a.date === date &&
+                          a.time === s.time,
+                      ),
+                  )
+                  .map((s) => (
+                    <div
+                      key={s.time}
+                      className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    >
+                      {s.time} · Booked
+                      <WaitButton
+                        slot={{
+                          doctorId,
+                          doctorName: slots.data.doctor.name,
+                          date,
+                          time: s.time,
+                          label: longDate(date) + " " + s.time,
+                        }}
+                      />
+                    </div>
+                  ))}
                 {!slots.data.slots.some((s) => s.free) && (
                   <p className="hint">No free times. Choose another date.</p>
                 )}
