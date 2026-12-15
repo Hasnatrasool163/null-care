@@ -1,4 +1,5 @@
 "use client";
+import { useNavigation } from "./navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { RotateCcw, ChevronRight, Table2, CalendarDays } from "lucide-react";
@@ -14,6 +15,7 @@ import {
   HistorySkeleton,
   Retry,
   SlotsSkeleton,
+  ScheduleSkeleton,
   TableSkeleton,
   useClinic,
   useVisits,
@@ -42,7 +44,7 @@ function Reset({ restored }: { restored: () => void }) {
         }
       }}
     >
-      <DialogTrigger className="action text-destructive">
+      <DialogTrigger id="reset-demo" className="action text-destructive">
         <RotateCcw size={15} />
         Reset demo data
       </DialogTrigger>
@@ -179,9 +181,13 @@ function Slots({
 const row =
   "grid items-center gap-2 text-left text-sm md:grid-cols-[1fr_1.15fr_1fr_100px_20px]";
 function Reception({
+  day,
+  setDay,
   info,
   visits,
 }: {
+  day: boolean;
+  setDay: (day: boolean) => void;
   info: ClinicInfo;
   visits: Appointment[];
 }) {
@@ -189,7 +195,7 @@ function Reception({
   const [doctor, setDoctor] = useState("");
   const [date, setDate] = useState("");
   const [status, setStatus] = useState("");
-  const [day, setDay] = useState(false);
+
   const selected = date || info.today;
   const filtered = visits.filter(
     (a) =>
@@ -338,6 +344,15 @@ function Reception({
   );
 }
 export function Staff({ doctor }: { doctor?: string }) {
+  const [day, setDay] = useState(false);
+  const [today, setToday] = useState(false);
+  useNavigation((action) => {
+    if (action === "reset")
+      return document.getElementById("reset-demo")?.click();
+    setDay(action === "day");
+    setToday(action === "today");
+    document.querySelector("main")?.scrollTo(0, 0);
+  });
   const [revision, refresh] = useState(0);
   const clinic = useClinic(),
     visits = useVisits();
@@ -346,6 +361,7 @@ export function Staff({ doctor }: { doctor?: string }) {
   );
   const upcoming = appointments.filter(
     (a) =>
+      (!today || a.date === clinic.data?.today) &&
       a.status === "BOOKED" &&
       a.date + a.time >
         (clinic.data?.today ?? "") + (clinic.data?.nowTime ?? ""),
@@ -355,16 +371,31 @@ export function Staff({ doctor }: { doctor?: string }) {
       <header className="flex flex-wrap items-center justify-between gap-4 py-3">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">
-            {doctor ? "My schedule" : "Appointments"}
+            {doctor
+              ? today
+                ? "Today’s schedule"
+                : "My schedule"
+              : "Appointments"}
           </h1>
           <p className="hint mt-1">
             {doctor ?? "Select an appointment to review its history."}
           </p>
         </div>
-        {!doctor && <Reset restored={() => refresh((n) => n + 1)} />}
+        {!doctor && (
+          <Reset
+            restored={() => {
+              setDay(false);
+              refresh((n) => n + 1);
+            }}
+          />
+        )}
       </header>
       {clinic.isPending || visits.isPending ? (
-        <TableSkeleton />
+        doctor ? (
+          <ScheduleSkeleton />
+        ) : (
+          <TableSkeleton />
+        )
       ) : clinic.isError || visits.isError ? (
         <Retry
           what="appointments"
@@ -399,7 +430,13 @@ export function Staff({ doctor }: { doctor?: string }) {
           ))}
         </>
       ) : (
-        <Reception key={revision} info={clinic.data} visits={appointments} />
+        <Reception
+          day={day}
+          setDay={setDay}
+          key={revision}
+          info={clinic.data}
+          visits={appointments}
+        />
       )}
     </div>
   );

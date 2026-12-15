@@ -2,7 +2,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent } from "./ui/dialog";
-import { Loading, Retry, longDate, useClinic, useVisits } from "./clinic";
+import {
+  PickerSkeleton,
+  Retry,
+  longDate,
+  useClinic,
+  useVisits,
+} from "./clinic";
 import { getSlots } from "@/lib/clinic-api";
 import type {
   Appointment,
@@ -81,7 +87,7 @@ export function VisitPicker({
             }}
           />
         ) : !info || !upcoming ? (
-          <Loading />
+          <PickerSkeleton />
         ) : option ? (
           <div className="grid gap-3">
             <p className="bg-accent rounded-xl p-3 font-medium">
@@ -176,7 +182,7 @@ export function VisitPicker({
             {slots.isError ? (
               <Retry what="available times" retry={() => slots.refetch()} />
             ) : !slots.data || slots.isFetching ? (
-              <Loading />
+              <PickerSkeleton times />
             ) : slots.data.closedReason ? (
               <p role="status" className="hint">
                 {slots.data.closedReason === "CLOSED_WEEKEND"

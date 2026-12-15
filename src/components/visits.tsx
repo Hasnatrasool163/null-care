@@ -84,7 +84,7 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
   }
   return (
     <div className="space-y-4">
-      <section className="surface p-5">
+      <section id="visits" className="surface p-5">
         <h2 className="heading lineup">
           <CalendarDays size={19} className="text-primary" />
           My appointments
@@ -123,7 +123,7 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
           </details>
         )}
       </section>
-      <section className="surface p-5">
+      <section id="doctors" className="surface p-5">
         <h2 className="heading lineup">
           <Stethoscope className="text-primary" size={20} />
           Our doctors
