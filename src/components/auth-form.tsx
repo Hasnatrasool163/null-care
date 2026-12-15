@@ -1,5 +1,8 @@
 "use client";
-import Link from "next/link";
+import { DemoAccounts, emailOf, groups } from "./demo-accounts";
+import { ClinicDate } from "./clinic";
+import { ClinicArt } from "./clinic-art";
+import { USE_MOCKS } from "@/lib/clinic-api";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -36,6 +39,7 @@ export function AuthForm() {
   const [failed, setFailed] = useState<string | null>(null);
   const {
     register,
+    reset,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
@@ -44,6 +48,19 @@ export function AuthForm() {
   async function onSubmit(values: LoginInput) {
     setFailed(null);
     try {
+      if (process.env.NODE_ENV === "development" && USE_MOCKS) {
+        if (
+          values.password !== "Demo123!" ||
+          !Object.values(groups)
+            .flat()
+            .some((name) => emailOf(name) === values.email)
+        ) {
+          setFailed("Choose a demo account to preview the app.");
+          return;
+        }
+        location.assign("/preview?account=" + values.email.split("@")[0]);
+        return;
+      }
       const user = await api<SessionUser>("/api/auth/login", {
         method: "POST",
         body: values,
@@ -61,15 +78,40 @@ export function AuthForm() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-8">
-      <Link href="/" className="flex items-center gap-2.5">
-        <BrandLogo className="h-9 w-9" />
-        <strong className="font-semibold tracking-tight">{BRAND.name}</strong>
-      </Link>
-      <div className="bg-card shadow-elev-2 w-full max-w-[400px] space-y-5 rounded-lg border p-6">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
-          <p className="text-muted-foreground text-sm">{BRAND.tagline}</p>
+    <main className="grid min-h-dvh lg:grid-cols-[46%_54%]">
+      <section className="flex flex-col justify-between overflow-hidden bg-[#104c49] text-white">
+        <div className="lineup justify-between px-5 py-5 sm:px-10 lg:px-[11%] lg:pt-12">
+          <strong className="lineup text-lg tracking-tight sm:text-2xl">
+            <BrandLogo className="size-9" /> {BRAND.name}
+          </strong>
+          <span className="text-teal-50">
+            <ClinicDate />
+          </span>
+        </div>
+        <div className="hidden px-[11%] py-8 lg:block">
+          <p className="mb-5 text-xs font-medium tracking-[.18em] text-teal-100 uppercase">
+            Family clinic · Islamabad
+          </p>
+          <h2 className="text-[clamp(40px,4.1vw,68px)] leading-[1.08] font-semibold tracking-[-.05em]">
+            Your next visit,
+            <br />
+            made simple.
+          </h2>
+          <p className="mt-5 max-w-sm text-lg text-teal-50">
+            Book, move or cancel an appointment in a conversation with your
+            clinic assistant.
+          </p>
+        </div>
+        <div className="hidden lg:block">
+          <ClinicArt />
+        </div>
+      </section>
+      <div className="mx-auto my-auto w-full max-w-[480px] min-w-0 px-5 py-8 sm:px-8">
+        <div className="mb-6">
+          <h1 className="text-3xl font-semibold tracking-tight">
+            Welcome back
+          </h1>
+          <p className="hint mt-2">Sign in to ShifaCare Family Clinic.</p>
         </div>
         <form
           onSubmit={handleSubmit(onSubmit)}
@@ -88,7 +130,7 @@ export function AuthForm() {
                 autoComplete="email"
                 placeholder="you@example.com"
                 aria-invalid={!!errors.email}
-                className={cn(fieldClass, "h-10 pr-3 pl-9")}
+                className={cn(fieldClass, "h-12 rounded-xl pr-3 pl-9")}
                 {...register("email")}
               />
             </div>
@@ -105,7 +147,7 @@ export function AuthForm() {
                 type={showPw ? "text" : "password"}
                 autoComplete="current-password"
                 aria-invalid={!!errors.password}
-                className={cn(fieldClass, "h-10 pr-10 pl-9")}
+                className={cn(fieldClass, "h-12 rounded-xl pr-10 pl-9")}
                 {...register("password")}
               />
               <button
@@ -132,12 +174,22 @@ export function AuthForm() {
               <p>{failed}</p>
             </div>
           )}
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            className="h-12 w-full rounded-xl"
+            disabled={isSubmitting}
+          >
             {isSubmitting && <Spinner />}
-            Sign in
+            {isSubmitting ? "Signing in…" : "Sign in"}
             {!isSubmitting && <ArrowRight className="h-4 w-4" />}
           </Button>
         </form>
+        <DemoAccounts
+          fill={(email) => {
+            reset({ email, password: "Demo123!" });
+            setFailed(null);
+          }}
+        />
       </div>
     </main>
   );

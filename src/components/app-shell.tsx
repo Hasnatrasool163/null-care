@@ -1,94 +1,90 @@
 "use client";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { LogOut, type LucideIcon, CalendarDays, MessageCircle, ClipboardList } from "lucide-react";
+import { useState, useEffect } from "react";
+import { LogOut, WifiOff } from "lucide-react";
 import { toast } from "sonner";
-import { BrandLogo } from "@/components/brand-logo";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
-import { BRAND } from "@/lib/brand";
-import { cn } from "@/lib/utils";
+import { BrandLogo } from "./brand-logo";
+import { ClinicDate } from "./clinic";
 import { api } from "@/lib/api-client";
-import {
-  ROLE_HOME,
-  ROLE_LABEL,
-  type Role,
-  type SessionUser,
-} from "@/shared/schemas/auth";
+import { ROLE_LABEL, type SessionUser } from "@/shared/schemas/auth";
 
-type NavItem = { href: string; label: string; icon: LucideIcon };
-
-// Per-role navigation (one place). Add links here as pages are built.
-const NAV: Record<Role, NavItem[]> = {
-  PATIENT: [{ href: "/chat", label: "Chat", icon: MessageCircle }],
-  RECEPTION: [{ href: "/reception", label: "Reception", icon: ClipboardList }],
-  DOCTOR: [{ href: "/schedule", label: "Schedule", icon: CalendarDays }],
-};
-
-/** Top-bar shell for every signed-in page. */
 export function AppShell({
   user,
   children,
+  preview = false,
 }: {
   user: SessionUser;
   children: React.ReactNode;
+  preview?: boolean;
 }) {
-  const pathname = usePathname();
-  const router = useRouter();
-
+  const [busy, setBusy] = useState(false);
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   async function logout() {
+    setBusy(true);
     try {
-      await api("/api/auth/logout", { method: "POST" });
-      router.push("/login");
-      router.refresh();
+      if (!preview) await api("/api/auth/logout", { method: "POST" });
+      location.replace("/login");
     } catch {
-      toast.error("Could not log out");
+      toast.error("Couldn’t log out. Please try again.");
+      setBusy(false);
     }
   }
-
   return (
-    <div className="min-h-screen">
-      <header className="bg-background/95 sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b px-4 sm:px-6">
-        <Link
-          href={ROLE_HOME[user.role]}
-          className="flex items-center gap-2.5"
-          aria-label={`${BRAND.name} home`}
-        >
-          <BrandLogo className="h-8 w-8" />
-          <span className="text-sm font-semibold tracking-tight">
-            {BRAND.name}
-          </span>
-        </Link>
-        <nav className="flex items-center gap-1" aria-label="Main">
-          {NAV[user.role].map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={pathname.startsWith(href) ? "page" : undefined}
-              className={cn(
-                "flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium",
-                pathname.startsWith(href)
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
+    <div className="flex h-dvh flex-col">
+      <header className="bg-card border-b">
+        <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-8 sm:py-4">
+          <div className="lineup text-lg font-semibold tracking-tight sm:text-xl">
+            <BrandLogo className="size-8 sm:size-10" />
+            ShifaCare
+          </div>
+          <div className="text-muted-foreground order-last flex w-full justify-center md:order-none md:w-auto">
+            <ClinicDate />
+          </div>
+          <div className="lineup">
+            <span className="tag hidden size-10 justify-center text-sm sm:flex">
+              {user.name
+                .split(" ")
+                .map((n) => n[0])
+                .slice(-2)
+                .join("")}
+            </span>
+            <div className="mr-1 text-xs sm:mr-4 sm:text-sm">
+              <strong className="font-semibold">{user.name}</strong>
+              <div className="hint text-xs">
+                {ROLE_LABEL[user.role]}
+                {preview ? " · Preview" : ""}
+              </div>
+            </div>
+            <button
+              className="action"
+              disabled={busy}
+              aria-label="Log out"
+              onClick={logout}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground hidden text-sm sm:inline">
-            {user.name} · {ROLE_LABEL[user.role]}
-          </span>
-          <ThemeToggle />
-          <Button variant="outline" size="sm" onClick={logout}>
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            Log out
-          </Button>
+              <LogOut size={16} />
+              <span className="hidden sm:inline">Log out</span>
+            </button>
+          </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      {offline && (
+        <div
+          role="alert"
+          className="lineup justify-center bg-amber-50 p-2 text-sm"
+        >
+          <WifiOff size={16} /> Offline · Information may be out of date
+        </div>
+      )}
+      <main className="mx-auto min-h-0 w-full max-w-[1360px] flex-1 px-3 py-3 sm:px-8 sm:py-6">
         {children}
       </main>
     </div>
