@@ -1,7 +1,7 @@
 # Clinic internal interfaces (agreed between Backend, AI and Frontend engineers)
 
 Contract types/zod: `src/shared/schemas/clinic.ts` (do not change without telling the lead).
-Full product spec: `C:/Users/HF/.gemini/antigravity/brain/3d893059-da37-4c3a-94d5-3a02632cde69/.user_uploaded/media_1797312139567_a7f934e2.md` (SHARED CONTEXT + prompt A/B).
+Full product spec: `docs/CLINIC_AGENT_PROMPTS.md` (SHARED CONTEXT + prompt A/B).
 
 ## Ownership (no editing outside your area)
 - Backend: `db/`, `scripts/`, `src/server/clinic/{clock,rules,planner,appointment.service,reset.service,clinic.repo}.ts`, `src/server/auth/*`, `src/app/api/**` EXCEPT `src/app/api/chat/**`, `src/lib/llm.ts` is AI's.
@@ -57,3 +57,4 @@ IDs are uuid strings. Dates are strings; never JS Date for appointment times.
 
 ## Frontend -> API mapping
 See "REST" list in the spec. Frontend calls only through `src/lib/clinic-api.ts`.
+
