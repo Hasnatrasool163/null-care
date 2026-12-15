@@ -1,21 +1,147 @@
-# ShifaCare Clinic - AI Booking Assistant
+<p align="center">
+  <img src="public/logo.svg" alt="ShifaCare emblem" width="72" height="72" />
+</p>
 
-Next.js + PostgreSQL clinic booking assistant (work in progress).
+# ShifaCare — AI Clinic Booking Assistant
 
-- Contract: src/shared/schemas/clinic.ts
-- Internal interfaces and ownership: docs/clinic-interfaces.md
-- Setup: copy .env.example to .env.local, then npm install, npm run db:migrate, npm run dev
+AI-powered appointment booking, rescheduling, and schedule management assistant for **ShifaCare Family Clinic, Islamabad** (fictional), built with Next.js App Router, TypeScript, Tailwind CSS v4, and PostgreSQL.
 
+- **Repository**: https://github.com/Hasnatrasool163/null-stack-2.0
+- **Team**: **Null Stack**
+- **Members**: Muhammad Hasnat, Hamad Jamil
 
-## Frontend preview
+---
 
-With dependencies installed, run `NEXT_PUBLIC_USE_MOCKS=true npm run dev` and open [the login screen](http://localhost:3000/login). Select a demo account to fill the form and press Sign in. The role header identifies preview mode.
+## ✨ Features
 
-- Choose Bilal and select Reschedule. Send the suggested message and compare the two dates before confirming.
-- Choose Hira and select Book a visit. Send the suggested dentist request to try alternative times.
-- Choose Reception to inspect a row, switch to Day schedule, or reset the sample data.
-- Choose a doctor to see that doctor's sample schedule.
+- 💬 **Natural-Language Patient Chat (`/chat`)**: Book, reschedule, cancel, or inspect appointments in plain **English** and **Roman Urdu** (e.g., *"parson busy hoon, Friday kar do"*), with persistent chat history across page refreshes.
+- ⚡ **Live Streaming Status & Confirmation Cards**: Streams real-time progress updates (e.g., *"Checking Dr. Nadia's availability on Friday 18 December 2026..."*) and renders a structured **Confirmation Card** (Current vs. New details) — nothing is saved until the patient clicks **Confirm** or replies *"yes"* / *"haan"*.
+- 🛡️ **DB-Enforced Double-Booking Prevention**: PostgreSQL partial unique index on `(doctor_id, appt_date, appt_time) WHERE status = 'BOOKED'` prevents concurrent double-bookings; rejected or taken slots automatically return up to 4 nearest free alternative slot buttons.
+- 🚨 **Deterministic Safety & Privacy Guards**:
+  - **Emergency Detection**: Chest pain, breathing difficulty, severe bleeding, etc. immediately instruct the patient to call **1122** (`tel:1122`) or visit the nearest emergency department — no booking created, zero AI quota spent.
+  - **Strict Tenant Privacy**: Prompt-injection / cross-patient queries are blocked deterministically and structurally (AI context only receives the logged-in patient's own data).
+  - **Medical Advice Guard**: Refuses diagnosis or medication advice and offers to book the appropriate doctor instead.
+- 🏥 **Reception Dashboard (`/reception`)**:
+  - Live appointments table with doctor, date, and status filters + 10s auto-refresh.
+  - **Change History Drawer**: Full audit trail per appointment (e.g., *"Rescheduled from Thu 17 Dec 11:00 by patient"*).
+  - **Day Schedule View**: Visual per-doctor 30-minute slot grid showing free vs. booked slots so freed times are immediately visible.
+  - **Reset Demo Data**: One-click transactional reset restoring the exact 3 seeded appointments and clearing chats/logs in under 2 seconds.
+- 👨‍⚕️ **Doctor Schedule View (`/schedule`)**: Read-only view of each doctor's own appointments grouped by date.
+- 📅 **Add to Calendar (`.ics`)**: One-click RFC 5545 calendar download with `Asia/Karachi` timezone and a 1-day `VALARM` reminder.
+- 🎙️ **Voice Dictation & Responsive UI**: Optional browser speech-to-text dictation in the composer, mobile-friendly tabbed layout down to `360px`, and accessible `aria-live` status updates.
 
-The preview uses scripted responses and in-memory fixtures. Refreshing or switching accounts reloads the sample data. Use fictional information only. English dictation depends on browser support and microphone permission. Audio may be processed by the browser’s speech provider. The transcript stays editable until sent.
+---
 
-For real sessions, leave the mock flag unset and use the authenticated routes with the clinic services running. Production builds disable the preview. See the [patient interaction guide](docs/patient-chat-ux.md) for target behaviour and edge cases.
+## 🔑 Demo Accounts & Seeded Schedule
+
+All 8 seeded accounts share the password **`Demo123!`** (sign-up is disabled; emails are lowercase).
+
+| Role | Email | Password | Name / Access |
+|---|---|---|---|
+| **Reception** | `reception@shifacare.example` | `Demo123!` | Reception Admin — all appointments, day slot grid, change history, Reset demo data (`/reception`) |
+| **Patient** | `bilal@shifacare.example` | `Demo123!` | Bilal Hassan — has 1 seeded appointment with Dr. Nadia (`/chat`) |
+| **Patient** | `usama@shifacare.example` | `Demo123!` | Usama Tariq — has 1 seeded appointment with Dr. Kashif (`/chat`) |
+| **Patient** | `rabia@shifacare.example` | `Demo123!` | Rabia Anwar — has 1 seeded child appointment with Dr. Amna (`/chat`) |
+| **Patient** | `hira@shifacare.example` | `Demo123!` | Hira Siddiqui — no initial appointments; ideal for testing new bookings & conflicts (`/chat`) |
+| **Doctor** | `nadia@shifacare.example` | `Demo123!` | Dr. Nadia Rehman — read-only own schedule (`/schedule`) |
+| **Doctor** | `kashif@shifacare.example` | `Demo123!` | Dr. Kashif Mir — read-only own schedule (`/schedule`) |
+| **Doctor** | `amna@shifacare.example` | `Demo123!` | Dr. Amna Farooq — read-only own schedule (`/schedule`) |
+
+### 🩺 Clinic Doctors & Working Hours
+
+Slots are **30 minutes** (closed Saturday & Sunday). The last bookable slot starts 30 minutes before closing.
+
+| Doctor | Speciality | Working Days | Hours | Bookable Slots |
+|---|---|---|---|---|
+| **Dr. Nadia Rehman** | General Physician | Mon–Fri | 10:00–13:00 | `10:00` … `12:30` |
+| **Dr. Kashif Mir** | Dentist | Mon, Wed, Fri | 15:00–18:00 | `15:00` … `17:30` |
+| **Dr. Amna Farooq** | Paediatrician (children) | Tue, Thu | 11:00–14:00 | `11:00` … `13:30` |
+
+### 📌 Seeded Appointments (3 Total)
+
+1. **Bilal Hassan** → **Dr. Nadia Rehman** — Thu `2026-12-17` at `11:00` (`BOOKED`)
+2. **Usama Tariq** → **Dr. Kashif Mir** — Wed `2026-12-16` at `16:00` (`BOOKED`)
+3. **Rabia Anwar** (for child, *"Child check-up"*) → **Dr. Amna Farooq** — Thu `2026-12-17` at `11:00` (`BOOKED`)
+
+### 🕒 Fixed Clinic Clock
+
+Clinic "now" is pinned to **Tuesday, 15 December 2026 at 09:00 (`Asia/Karachi`)** via `CLINIC_TODAY=2026-12-15` and `CLINIC_NOW_TIME=09:00` (read exclusively in `src/server/clinic/clock.ts`). Only slots strictly after `09:00` are bookable.
+
+---
+
+## 🏗️ Architecture
+
+**Key Design Rule**: The AI model **only** extracts structured JSON intent (`IntentSchema`). All availability checks, slot-grid validation, double-booking prevention, and database writes are performed by deterministic backend rules and PostgreSQL constraints. Patient-facing replies are rendered from deterministic English and Roman Urdu templates populated with database facts.
+
+- **Stack**: Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS v4, PostgreSQL (`pg` raw SQL + plain-SQL migrations in `db/migrations/`), Zod v4, TanStack Query, OpenAI-compatible SDK (`src/lib/llm.ts` with OpenRouter primary + Gemini fallback and multi-key rotation).
+- **Contract & Docs**: Shared types and Zod schemas live in [`src/shared/schemas/clinic.ts`](src/shared/schemas/clinic.ts); internal module boundaries are in [`docs/clinic-interfaces.md`](docs/clinic-interfaces.md).
+
+---
+
+## 🚀 Setup, Run & Verification
+
+### 1. Install & Configure
+
+```bash
+npm install
+cp .env.example .env.local
+```
+
+Fill in `DATABASE_URL`, `SESSION_SECRET`, and at least one AI key (`OPENROUTER_API_KEYS` / `GEMINI_API_KEYS`) in `.env.local`.
+
+### 2. Migrate & Seed Database
+
+```bash
+npm run db:migrate      # applies db/migrations/*.sql in order
+npm run db:seed         # seeds the 8 demo accounts, 3 doctors, and 3 appointments
+npm run db:reset-demo   # resets appointments, chats, logs, and pending actions to the 3 seed rows
+```
+
+### 3. Run Locally
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:3000/login` (or `NEXT_PUBLIC_USE_MOCKS=true npm run dev` for UI-only preview without a backend).
+
+### 4. Verify & Build
+
+```bash
+npm run verify          # 123 API-level checks (0 AI quota): logins, rules, concurrency, privacy, .ics, reset
+npm run verify:ai       # End-to-end /api/chat AI flow checks (uses AI quota; resets demo data afterwards)
+npm run check           # TypeScript (tsc --noEmit) + ESLint + production build (next build)
+```
+
+---
+
+## ⚙️ Environment Variables
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `DATABASE_SSL` | `"true"` for hosted TLS databases (e.g., Aiven), `"false"` for local Postgres |
+| `DATABASE_SCHEMA` | PostgreSQL schema name (`clinic`) to isolate tables cleanly |
+| `SESSION_SECRET` | Random 32+ byte secret for signing session JWT cookies |
+| `CLINIC_TODAY` | Fixed clinic date (`2026-12-15`) |
+| `CLINIC_NOW_TIME` | Fixed clinic time (`09:00`) |
+| `LLM_PROVIDER_ORDER` | Provider fallback order (`openrouter,gemini`) |
+| `OPENROUTER_API_KEYS` | Comma-separated OpenRouter API keys (rotated on 429/401/quota errors) |
+| `OPENROUTER_MODELS` | Comma-separated OpenRouter model IDs |
+| `GEMINI_API_KEYS` | Comma-separated Gemini API keys (rotated on 429/401/quota errors) |
+| `GEMINI_MODELS` | Comma-separated Gemini model IDs |
+
+---
+
+## 📋 Assumptions & Known Limitations
+
+- **Assumptions**:
+  1. Bare weekdays resolve to the nearest date on/after clinic today (`Tuesday` = 15 Dec, `Friday` = 18 Dec); `next <weekday>` resolves to the following calendar week (`next Monday` = 21 Dec). Roman Urdu `kal` = tomorrow (16 Dec) and `parson` = day after tomorrow (17 Dec).
+  2. Unqualified times `1–7` mean PM (`4` = `16:00`); `morning` (<12:00), `afternoon` (12:00–17:00), and `evening` (>=17:00) offer up to 3 matching free slot buttons rather than guessing.
+  3. Rescheduling keeps the same doctor and keeps the previous time if none is specified.
+  4. A patient cannot hold two `BOOKED` appointments at the exact same date and time.
+  5. Pending confirmation cards expire after 15 minutes; a new proposal supersedes any older pending card.
+- **Known Limitations**:
+  - Free-tier AI provider rate limits and cold starts can cause occasional latency on the first request; deterministic guards handle emergency, privacy, and yes/no confirmations with zero AI calls.
+  - Clinic clock is fixed to `2026-12-15 09:00` by design for deterministic evaluation.
+  - Waitlist UI/API (`waitlist` table exists in schema) is not exposed in this release.
