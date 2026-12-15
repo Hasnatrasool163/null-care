@@ -7,7 +7,7 @@
 AI-powered appointment booking, rescheduling, and schedule management assistant for **ShifaCare Family Clinic, Islamabad** (fictional), built with Next.js App Router, TypeScript, Tailwind CSS v4, and PostgreSQL.
 
 - **Live Demo**: https://null-stack-20.vercel.app/
-- **Demo Video**: *(link to be added)*
+- **Demo Video**: https://drive.google.com/file/d/1IL7fUPYra83wgnUqrNZqFqZ5QVioLOkp/view?usp=sharing
 - **Repository**: https://github.com/Hasnatrasool163/null-stack-2.0
 - **Team**: **Null Stack**
 - **Members**: Muhammad Hasnat, Hamad Jamil
