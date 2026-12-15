@@ -4,7 +4,7 @@ import { LogOut, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLogo } from "./brand-logo";
 import { ClinicDate } from "./clinic";
-import { api } from "@/lib/api-client";
+import { api, ApiClientError } from "@/lib/api-client";
 import { ROLE_LABEL, type SessionUser } from "@/shared/schemas/auth";
 
 export function AppShell({
@@ -16,6 +16,34 @@ export function AppShell({
   children: React.ReactNode;
   preview?: boolean;
 }) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    if (preview) return;
+    const channel =
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("shifacare-session")
+        : null;
+    if (channel) channel.onmessage = () => setExpired(true);
+    async function validate() {
+      if (document.hidden || !navigator.onLine) return;
+      try {
+        const current = await api<SessionUser>("/api/auth/me");
+        if (current.id !== user.id || current.role !== user.role)
+          setExpired(true);
+      } catch (e) {
+        if (e instanceof ApiClientError && e.status === 401) setExpired(true);
+      }
+    }
+    const timer = setInterval(validate, 60000);
+    window.addEventListener("pageshow", validate);
+    document.addEventListener("visibilitychange", validate);
+    return () => {
+      clearInterval(timer);
+      channel?.close();
+      window.removeEventListener("pageshow", validate);
+      document.removeEventListener("visibilitychange", validate);
+    };
+  }, [user.id, user.role, preview]);
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
@@ -32,12 +60,32 @@ export function AppShell({
     setBusy(true);
     try {
       if (!preview) await api("/api/auth/logout", { method: "POST" });
+      if (!preview && typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("shifacare-session");
+        channel.postMessage("logout");
+        channel.close();
+      }
       location.replace("/login");
     } catch {
       toast.error("Couldn’t log out. Please try again.");
       setBusy(false);
     }
   }
+  if (expired)
+    return (
+      <main className="grid min-h-dvh place-items-center p-5">
+        <section className="surface space-y-4 p-6" role="alert">
+          <h1 className="heading">Your session has changed</h1>
+          <p className="hint">Please sign in again to continue.</p>
+          <button
+            className="action solid"
+            onClick={() => location.replace("/login")}
+          >
+            Return to sign in
+          </button>
+        </section>
+      </main>
+    );
   return (
     <div className="flex h-dvh flex-col">
       <header className="bg-card border-b">

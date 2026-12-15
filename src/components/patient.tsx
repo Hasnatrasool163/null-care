@@ -57,13 +57,14 @@ export function Patient({ name }: { name: string }) {
   const panel = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const client = useQueryClient();
+  const busy = !!progress;
   const history = useQuery({
     queryKey: ["conversation"],
     queryFn: getChatHistory,
-    staleTime: Infinity,
+    staleTime: 0,
+    refetchOnWindowFocus: !busy,
   });
   const messages = history.data ?? [];
-  const busy = !!progress;
   const last = messages.at(-1);
   useEffect(() => {
     if (!busy) return;
@@ -105,6 +106,10 @@ export function Patient({ name }: { name: string }) {
     if (busy || uncertain) return;
     follow.current = true;
     setJump(false);
+    void client.cancelQueries(
+      { queryKey: ["conversation"] },
+      { silent: true, revert: false },
+    );
     setProgress(
       card
         ? yes
@@ -148,6 +153,12 @@ export function Patient({ name }: { name: string }) {
             if (event.type === "status") setProgress(event.text);
             else if (event.type === "message") {
               append(event.message);
+              if (
+                last?.card?.state === "PENDING" &&
+                /^(yes|confirm|no)\b/i.test(text)
+              ) {
+                void history.refetch();
+              }
             } else {
               append({ ...line(event.text), kind: "ERROR" });
               if (last?.card?.state === "PENDING") setUncertain(true);
@@ -156,7 +167,10 @@ export function Patient({ name }: { name: string }) {
           AbortSignal.timeout(45000),
         );
       }
+      const before = client.getQueryData(["visits"]);
       await client.invalidateQueries({ queryKey: ["visits"] });
+      if (before && before !== client.getQueryData(["visits"]))
+        setUpdated(true);
     } catch {
       setUncertain(true);
     } finally {
@@ -170,7 +184,7 @@ export function Patient({ name }: { name: string }) {
         {["Chat", "My appointments"].map((t, i) => (
           <button
             key={t}
-            className="action aria-pressed:bg-primary flex-1 aria-pressed:text-white"
+            className="action aria-pressed:bg-primary flex-1 whitespace-nowrap aria-pressed:text-white"
             aria-pressed={tab === !!i}
             onClick={() => {
               setTab(!!i);
@@ -178,7 +192,12 @@ export function Patient({ name }: { name: string }) {
             }}
           >
             {t}
-            {!!i && updated ? " · Updated" : ""}
+            {!!i && updated ? (
+              <span
+                aria-label="Updated"
+                className="size-2 rounded-full bg-current"
+              />
+            ) : null}
           </button>
         ))}
       </div>

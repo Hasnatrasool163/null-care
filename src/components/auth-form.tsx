@@ -65,6 +65,11 @@ export function AuthForm() {
         method: "POST",
         body: values,
       });
+      if (typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("shifacare-session");
+        channel.postMessage("login");
+        channel.close();
+      }
       router.replace(ROLE_HOME[user.role]);
       router.refresh();
     } catch (e) {
@@ -126,6 +131,7 @@ export function AuthForm() {
               <Mail className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
               <input
                 id="email"
+                aria-describedby={errors.email ? "email-error" : undefined}
                 type="email"
                 autoComplete="email"
                 placeholder="you@example.com"
@@ -144,6 +150,9 @@ export function AuthForm() {
               <Lock className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
               <input
                 id="password"
+                aria-describedby={
+                  errors.password ? "password-error" : undefined
+                }
                 type={showPw ? "text" : "password"}
                 autoComplete="current-password"
                 aria-invalid={!!errors.password}
