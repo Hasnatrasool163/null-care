@@ -40,7 +40,7 @@ export function DialogContent({
         >
           {description ?? title}
         </D.Description>
-        <div className="-mx-6 mt-4 min-h-0 flex-1 overflow-y-auto px-6">{children}</div>
+        <div className="-mx-6 mt-2.5 min-h-0 flex-1 overflow-y-auto px-6 py-1.5">{children}</div>
         <D.Close
           className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring absolute top-4 right-4 rounded-lg p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
           aria-label="Close"

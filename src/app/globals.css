@@ -297,7 +297,7 @@ input::-webkit-datetime-edit-text { color: var(--muted-foreground); }
  .tag { @apply inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground; }
  .heading { @apply text-lg font-semibold tracking-tight; }
  .fail { @apply rounded-xl border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive; }
- .control { @apply min-h-11 min-w-0 rounded-xl border bg-card px-3 text-sm; }
+ .control { @apply min-h-11 min-w-0 rounded-xl border bg-card px-3 text-sm transition-[border-color,box-shadow] duration-150 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 focus-visible:outline-none; }
 }
 button:enabled, summary {cursor:pointer}
 button:disabled {opacity:.55;cursor:default}
