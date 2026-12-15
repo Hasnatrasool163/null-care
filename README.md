@@ -18,14 +18,17 @@ AI-powered appointment booking, rescheduling, and schedule management assistant 
 
 - 💬 **Natural-Language Patient Chat (`/chat`)**: Book, reschedule, cancel, or inspect appointments in plain **English** and **Roman Urdu** (e.g., *"parson busy hoon, Friday kar do"*), with persistent chat history across page refreshes.
 - ⚡ **Live Streaming Status & Confirmation Cards**: Streams real-time progress updates (e.g., *"Checking Dr. Nadia's availability on Friday 18 December 2026..."*) and renders a structured **Confirmation Card** (Current vs. New details) — nothing is saved until the patient clicks **Confirm** or replies *"yes"* / *"haan"*.
+- 🧭 **Structured "Understood as" Chips**: Displays the resolved doctor, date, time, and retained time directly on replies with zero extra AI calls.
+- 📋 **Booking Without Chat**: Book or change appointments directly from *My appointments* without using chat (plus quick shortcuts that prefill chat), with full review-and-confirm safety before saving.
+- ⏳ **Slot Waitlist**: Join or leave a waitlist for taken slots; *My appointments* surfaces openings as they free up (booking or moving still requires confirmation, and Reset clears the waitlist).
 - 🛡️ **DB-Enforced Double-Booking Prevention**: PostgreSQL partial unique index on `(doctor_id, appt_date, appt_time) WHERE status = 'BOOKED'` prevents concurrent double-bookings; rejected or taken slots automatically return up to 4 nearest free alternative slot buttons.
 - 🚨 **Deterministic Safety & Privacy Guards**:
   - **Emergency Detection**: Chest pain, breathing difficulty, severe bleeding, etc. immediately instruct the patient to call **1122** (`tel:1122`) or visit the nearest emergency department — no booking created, zero AI quota spent.
   - **Strict Tenant Privacy**: Prompt-injection / cross-patient queries are blocked deterministically and structurally (AI context only receives the logged-in patient's own data).
   - **Medical Advice Guard**: Refuses diagnosis or medication advice and offers to book the appropriate doctor instead.
 - 🏥 **Reception Dashboard (`/reception`)**:
-  - Live appointments table with doctor, date, and status filters + 20s auto-refresh.
-  - **Change History Drawer**: Full audit trail per appointment (e.g., *"Rescheduled from Thu 17 Dec 11:00 by patient"*).
+  - Live appointments table with doctor, date, and status filters, CSV export, and 20s auto-refresh.
+  - **Change History Drawer**: Full audit trail per appointment (e.g., *"Rescheduled from Thu 17 Dec 11:00 by patient"*), with filters by action and date (Pakistan time), before/after inspection, and CSV export.
   - **Day Schedule View**: Visual per-doctor 30-minute slot grid showing free vs. booked slots so freed times are immediately visible.
   - **Reset Demo Data**: One-click transactional reset restoring the exact 3 seeded appointments and clearing chats/logs in under 2 seconds.
 - 👨‍⚕️ **Doctor Schedule View (`/schedule`)**: Read-only view of each doctor's own appointments grouped by date.
@@ -156,7 +159,7 @@ Use a disposable PostgreSQL database with the default clinic date. The browser s
 - **Known Limitations**:
   - Free-tier AI provider rate limits and cold starts can cause occasional latency on the first request; deterministic guards handle emergency, privacy, and yes/no confirmations with zero AI calls.
   - Clinic clock is fixed to `2026-12-15 09:00` by design for deterministic evaluation.
-  - Waitlist UI/API (`waitlist` table exists in schema) is not exposed in this release.
+  - Waitlist offers refresh while the app is open and do not reserve slots or send push notifications.
 
 ---
 
@@ -165,19 +168,3 @@ Use a disposable PostgreSQL database with the default clinic date. The browser s
 Audited in Chrome DevTools Lighthouse on `http://localhost:3000/` with **100/100** across **Performance**, **Accessibility**, **Best Practices**, and **SEO** (plus **2/2** Agentic Browsing).
 
 ![Lighthouse Audit Report](docs/lighthouse-report.jpg)
-  - Waitlist offers refresh while the app is open. They do not reserve slots or send notifications.
-
-## Phase 2 status
-
-Run `npm run db:migrate` before starting the updated app. Migrations 005 and 006 add optional chat metadata. Existing conversations remain readable.
-
-| Feature | Status | Scope |
-| --- | --- | --- |
-| Booking without chat (T1, T3) | Done | Open My appointments → Book or change without chat. Appointment shortcuts also prefill chat. Review and confirm before saving. |
-| Understood as | Done | Shows resolved doctor, date, time and retained time where applicable. No extra model call. Replies without appointment details omit chips. |
-| Roman Urdu (T1, T4) | Partial | Glossary, bilingual outcomes and 15 additional verify:ai phrases implemented. Live model accuracy remains unverified. |
-| Reception (T2) | Done | Filter the appointment table and export CSV. Open a visit to filter its history by action and change date in Pakistan time, inspect before and after, or export matching changes. Seed visits have no creation log and display a demo reset baseline. |
-| Waitlist (T3) | Done | Confirm joining or leaving a booked slot. My appointments shows openings. Booking or moving a visit requires a separate confirmation. Reset clears the list. |
-| Browser voice input | Partial | English dictation inserts an editable draft in supported browsers. Typing stays available. Microphone and speech service availability depend on the device. |
-
-Status describes local implementation. Deployed judge flows and live speech recognition have not been verified for this branch.
