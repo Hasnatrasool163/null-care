@@ -1,20 +1,21 @@
 "use client";
 import {
-  CalendarDays,
   CalendarPlus,
-  Stethoscope,
-  Clock3,
-  CalendarCheck,
   CalendarClock,
+  CalendarX2,
+  CalendarDays,
+  ChevronDown,
+  Download,
+  Plus,
   X,
 } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Offers } from "./waitlist";
 import { toast } from "sonner";
-import { Tooltip } from "@/components/ui/tooltip";
 import { downloadCalendar } from "@/lib/clinic-api";
 import {
   DoctorsSkeleton,
+  dayParts,
   longDate,
   Retry,
   useClinic,
@@ -23,129 +24,166 @@ import {
 } from "./clinic";
 import type { Picker } from "./visit-picker";
 import type { Appointment } from "@/shared/schemas/clinic";
+import { Button } from "./ui/button";
+import { Monogram } from "./ui/misc";
+import { useReveal } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 
 const subscribe = () => () => {};
 
+function relative(date: string, today: string) {
+  const days = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days > 1 && days < 7) return `In ${days} days`;
+  return dayParts(date).weekday;
+}
+
+function addMinutes(time: string, n: number) {
+  const [h, m] = time.split(":").map(Number);
+  const t = h * 60 + m + n;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+
+function VisitTicket({
+  a,
+  today,
+  ask,
+  next,
+}: {
+  a: Appointment;
+  today: string;
+  ask: (action: Picker) => void;
+  next: boolean;
+}) {
+  const [saving, setSaving] = useState(false);
+  const d = dayParts(a.date);
+  return (
+    <article
+      data-reveal
+      aria-label={`${a.doctorName}, ${longDate(a.date)} at ${a.time}`}
+      className={cn(
+        "bg-card shadow-elev-1 relative overflow-hidden rounded-xl border",
+        next && "border-primary/35",
+      )}
+    >
+      {next && <div className="bg-primary h-1" aria-hidden="true" />}
+      <div className="flex items-start justify-between gap-3 px-4 pt-3.5">
+        <div className="min-w-0">
+          <p className="eyebrow">{relative(a.date, today)}</p>
+          <p className="time mt-1.5 text-[34px] leading-none font-semibold tracking-tight">
+            {a.time}
+            <span className="text-muted-foreground ml-1.5 text-sm font-normal">–{addMinutes(a.time, 30)}</span>
+          </p>
+          <p className="mt-1.5 text-sm">
+            <span className="font-medium">{d.weekday}</span>, {d.day} {d.month}
+          </p>
+        </div>
+        <span className="tag bg-success/12 text-success">Booked</span>
+      </div>
+      <div className="flex min-w-0 items-center gap-3 px-4 pt-3 pb-4">
+        <Monogram name={a.doctorName} className="size-9" />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{a.doctorName}</p>
+          <p className="text-muted-foreground truncate text-xs">{a.speciality}</p>
+        </div>
+      </div>
+      {(a.bookedFor || a.reason) && (
+        <dl className="text-muted-foreground -mt-1 space-y-0.5 px-4 pb-3 text-xs">
+          {a.bookedFor && (
+            <div>
+              <dt className="inline font-medium">For </dt>
+              <dd className="inline">{a.bookedFor}</dd>
+            </div>
+          )}
+          {a.reason && (
+            <div>
+              <dt className="sr-only">Reason</dt>
+              <dd>“{a.reason}”</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      <div className="perforation" style={{ ["--notch" as string]: "var(--background)" }} />
+      <div className="flex gap-2 p-3">
+        <Button
+          size="sm"
+          variant="outline"
+          className="flex-1"
+          onClick={() => ask({ kind: "RESCHEDULE", visit: a })}
+        >
+          <CalendarClock size={15} aria-hidden="true" />
+          Reschedule
+        </Button>
+        <Button
+          size="sm"
+          variant="destructive-outline"
+          onClick={() => ask({ kind: "CANCEL", visit: a })}
+        >
+          <X size={14} aria-hidden="true" />
+          Cancel
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          className="size-9"
+          aria-label="Add to calendar"
+          tooltip="Downloads a calendar invite (.ics) with the clinic address and a 1-day reminder. Open it to save to Apple, Google, or Outlook Calendar."
+          loading={saving}
+          onClick={() => {
+            setSaving(true);
+            downloadCalendar(a)
+              .then(() => toast.success("Calendar invite downloaded", { description: "Open the file to add it to your calendar with a 1-day reminder." }))
+              .catch(() => toast.error("Couldn’t download this appointment. Try again."))
+              .finally(() => setSaving(false));
+          }}
+        >
+          {!saving && <Download size={16} />}
+        </Button>
+      </div>
+    </article>
+  );
+}
+
 export function Visits({ ask }: { ask: (action: Picker) => void }) {
   // The shell can finish fetching clinic data before this streamed section hydrates.
-  // Keep the server's doctor skeleton for the initial hydration render.
-  const hydrated = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
+  // Keep the server's skeleton for the initial hydration render.
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const clinic = useClinic(),
     visits = useVisits();
   const all = visits.data ?? [];
-  const upcoming = all.filter(
-    (a) =>
-      a.status === "BOOKED" &&
-      a.date + a.time >
-        (clinic.data?.today ?? "") + (clinic.data?.nowTime ?? ""),
-  );
+  const now = (clinic.data?.today ?? "") + (clinic.data?.nowTime ?? "");
+  const upcoming = all
+    .filter((a) => a.status === "BOOKED" && a.date + a.time > now)
+    .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
   const past = all.filter((a) => !upcoming.includes(a));
-  function visit(a: Appointment) {
-    return (
-      <div
-        key={a.id}
-        className="border-primary/15 bg-accent/45 mt-4 space-y-3 rounded-xl border p-4"
-      >
-        <div className="lineup justify-between">
-          <strong className="text-sm font-semibold">{a.doctorName}</strong>
-          <span className="tag text-success bg-white">
-            <CalendarCheck size={13} />
-            Booked
-          </span>
-        </div>
-        <p className="hint -mt-2">{a.speciality}</p>
-        <div className="space-y-1.5 text-sm font-medium">
-          <div className="lineup">
-            <CalendarDays size={16} className="text-primary" />
-            {longDate(a.date)}
-          </div>
-          <div className="lineup">
-            <Clock3 size={16} className="text-primary" />
-            {a.time} · 30 min
-          </div>
-        </div>
-        {a.bookedFor && <p className="hint">For {a.bookedFor}</p>}
-        {a.reason && <p className="hint wrap-anywhere">{a.reason}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button
-            className="action flex-1"
-            onClick={() => ask({ kind: "RESCHEDULE", visit: a })}
-          >
-            <CalendarClock size={15} />
-            Reschedule
-          </button>
-          <button
-            className="action"
-            onClick={() => ask({ kind: "CANCEL", visit: a })}
-          >
-            <X size={14} />
-            Cancel
-          </button>
-          <Tooltip content="Downloads a calendar invite (.ics) with the clinic address and a 1-day reminder. Open it to save to Apple, Google, or Outlook Calendar.">
-            <button
-              className="action px-2"
-              aria-label="Add to calendar"
-              onClick={() =>
-                downloadCalendar(a)
-                  .then(() =>
-                    toast.success(
-                      "Calendar invite downloaded — open the file to add it to your calendar with a 1-day reminder.",
-                    ),
-                  )
-                  .catch(() =>
-                    toast.error("Couldn’t download this appointment."),
-                  )
-              }
-            >
-              <CalendarPlus size={17} /> Add to calendar
-            </button>
-          </Tooltip>
-        </div>
-      </div>
-    );
-  }
+  const scope = useRef<HTMLDivElement>(null);
+  useReveal(scope, [visits.isSuccess && clinic.isSuccess]);
+  const loading = !hydrated || visits.isPending || clinic.isPending;
+
   return (
-    <div className="space-y-4">
-      <section id="visits" className="surface p-5">
-        <h2 className="heading lineup">
-          <CalendarDays size={19} className="text-primary" />
-          My appointments
-        </h2>
-        <details className="mt-4 rounded-xl border p-3 text-sm">
-          <summary className="text-primary cursor-pointer font-medium">
-            Book or change without chat
-          </summary>
-          <p className="hint my-2">
-            Choose a visit or find a free time. Review the details before
-            confirming.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button className="action" onClick={() => ask({ kind: "BOOK" })}>
-              New booking
-            </button>
-            {!!upcoming.length && (
-              <>
-                <button
-                  className="action"
-                  onClick={() => ask({ kind: "RESCHEDULE" })}
-                >
-                  Move a visit
-                </button>
-                <button
-                  className="action"
-                  onClick={() => ask({ kind: "CANCEL" })}
-                >
-                  Cancel a visit
-                </button>
-              </>
-            )}
+    <div ref={scope} className="space-y-6">
+      <section id="visits" aria-labelledby="visits-title" className="scroll-mt-4">
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <div>
+            <h2 id="visits-title" className="font-display text-2xl leading-tight font-medium">
+              My appointments
+            </h2>
+            <p className="text-muted-foreground text-xs">
+              {loading
+                ? "Loading your visits…"
+                : upcoming.length
+                  ? `${upcoming.length} upcoming · 30 minutes each`
+                  : "Nothing booked yet"}
+            </p>
           </div>
-        </details>
-        {visits.isPending || clinic.isPending ? (
+          <Button size="sm" variant="ink" onClick={() => ask({ kind: "BOOK" })} aria-label="New booking">
+            <Plus size={15} aria-hidden="true" />
+            New
+          </Button>
+        </div>
+
+        {loading ? (
           <VisitsSkeleton />
         ) : visits.isError || clinic.isError ? (
           <Retry
@@ -156,70 +194,119 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
             }}
           />
         ) : upcoming.length ? (
-          upcoming.map(visit)
+          <div className="space-y-3">
+            {upcoming.map((a, i) => (
+              <VisitTicket key={a.id} a={a} today={clinic.data!.today} ask={ask} next={i === 0} />
+            ))}
+          </div>
         ) : (
-          <div className="hint mt-4 space-y-3">
-            <p>No upcoming appointments.</p>
-            <button className="action" onClick={() => ask({ kind: "BOOK" })}>
+          <div data-reveal className="bg-card/60 rounded-xl border border-dashed p-6 text-center">
+            <span className="bg-accent text-accent-foreground mx-auto grid size-11 place-items-center rounded-full">
+              <CalendarDays size={20} aria-hidden="true" />
+            </span>
+            <p className="mt-3 font-medium">No upcoming appointments.</p>
+            <p className="text-muted-foreground mx-auto mt-1 max-w-[16rem] text-sm">
+              Ask the assistant, or pick a doctor and a free time yourself.
+            </p>
+            <Button className="mt-4" onClick={() => ask({ kind: "BOOK" })}>
+              <CalendarPlus size={16} aria-hidden="true" />
               Book a visit
-            </button>
+            </Button>
           </div>
         )}
+
+        {!loading && !!upcoming.length && (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button size="sm" variant="ghost" className="border border-dashed" onClick={() => ask({ kind: "RESCHEDULE" })}>
+              <CalendarClock size={15} aria-hidden="true" />
+              Move a visit
+            </Button>
+            <Button size="sm" variant="ghost" className="border border-dashed" onClick={() => ask({ kind: "CANCEL" })}>
+              <CalendarX2 size={15} aria-hidden="true" />
+              Cancel a visit
+            </Button>
+          </div>
+        )}
+
         {!!past.length && (
-          <details className="hint mt-4">
-            <summary>Past and cancelled ({past.length})</summary>
-            {past.map((a) => (
-              <p key={a.id} className="mt-3">
-                {a.doctorName} ·{" "}
-                {a.status === "CANCELLED" ? "Cancelled" : "Past"}
-                <br />
-                {a.dateLabel} · {a.time}
-              </p>
-            ))}
+          <details className="group mt-4 rounded-xl border">
+            <summary className="text-muted-foreground hover:text-foreground flex list-none items-center justify-between px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              Past and cancelled ({past.length})
+              <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <ul className="divide-y border-t">
+              {past.map((a) => (
+                <li key={a.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                  <span className="time text-muted-foreground w-12 shrink-0">{a.time}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block truncate", a.status === "CANCELLED" && "line-through decoration-1")}>
+                      {a.doctorName}
+                    </span>
+                    <span className="text-muted-foreground block text-xs">{a.dateLabel}</span>
+                  </span>
+                  <span className={cn("tag", a.status === "CANCELLED" ? "tag-danger" : "tag-muted")}>
+                    {a.status === "CANCELLED" ? "Cancelled" : "Past"}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </details>
         )}
       </section>
+
       <Offers ask={ask} />
-      <section id="doctors" className="surface p-5">
-        <h2 className="heading lineup">
-          <Stethoscope className="text-primary" size={20} />
-          Our doctors
-        </h2>
-        {!hydrated || clinic.isPending ? (
-          <DoctorsSkeleton />
+
+      <section id="doctors" aria-labelledby="doctors-title" className="surface scroll-mt-4 p-4 sm:p-5">
+        <div className="flex items-end justify-between gap-2">
+          <h2 id="doctors-title" className="font-display text-xl font-medium">
+            Our doctors
+          </h2>
+          <p className="text-muted-foreground text-xs">Tap to book</p>
+        </div>
+        {loading ? (
+          <div className="mt-2">
+            <DoctorsSkeleton />
+          </div>
         ) : clinic.isError ? (
-          <Retry what="doctors" retry={() => clinic.refetch()} />
+          <Retry className="mt-3" what="doctors" retry={() => clinic.refetch()} />
         ) : (
-          clinic.data.doctors.map((d) => (
-            <button
-              key={d.id}
-              className="group hover:text-primary flex w-full items-center gap-3 border-b py-4 text-left last:border-0 last:pb-0"
-              onClick={() => ask({ kind: "BOOK", doctorId: d.id })}
-            >
-              <span className="tag group-hover:bg-primary size-10 shrink-0 justify-center text-sm group-hover:text-white">
-                {d.name
-                  .replace(/^Dr\.? /, "")
-                  .split(" ")
-                  .map((n) => n[0])
-                  .join("")}
-              </span>
-              <span>
-                <strong className="text-sm font-semibold">{d.name}</strong>
-                <span className="hint block">{d.speciality}</span>
-                <span className="text-muted-foreground mt-1 block text-xs">
-                  {d.workingDays
-                    .map(
-                      (i) =>
-                        ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][
-                          i
-                        ],
-                    )
-                    .join(", ")}{" "}
-                  · {d.startTime}–{d.endTime}
+          <div className="mt-2 divide-y">
+            {clinic.data!.doctors.map((d) => (
+              <button
+                key={d.id}
+                aria-label={`Book with ${d.name}, ${d.speciality}`}
+                className="group -mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-3.5 text-left transition-colors hover:bg-accent/50"
+                onClick={() => ask({ kind: "BOOK", doctorId: d.id })}
+              >
+                <Monogram
+                  name={d.name}
+                  className="group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{d.name}</span>
+                  <span className="text-muted-foreground block truncate text-xs">{d.speciality}</span>
+                  <span className="mt-1.5 flex gap-1" aria-hidden="true">
+                    {["M", "T", "W", "T", "F"].map((l, i) => (
+                      <span
+                        key={i}
+                        className={cn(
+                          "grid h-5 w-6 place-items-center rounded text-[10px] font-semibold",
+                          d.workingDays.includes(i + 1)
+                            ? "bg-primary/15 text-primary"
+                            : "bg-muted text-muted-foreground/50",
+                        )}
+                      >
+                        {l}
+                      </span>
+                    ))}
+                  </span>
                 </span>
-              </span>
-            </button>
-          ))
+                <span className="time text-muted-foreground shrink-0 text-xs">
+                  {d.startTime}–{d.endTime}
+                </span>
+              </button>
+            ))}
+          </div>
         )}
       </section>
     </div>

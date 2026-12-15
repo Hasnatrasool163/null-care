@@ -1,134 +1,63 @@
+"use client";
 import Link from "next/link";
+import { useRef } from "react";
 import {
   ArrowRight,
-  AudioLines,
-  CalendarCheck2,
-  CalendarClock,
-  CalendarPlus,
+  ArrowUpRight,
   Check,
-  Clock,
-  Languages,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-  Stethoscope,
-  Users,
-  X,
+  Phone,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
-import { ClinicArt } from "@/components/clinic-art";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
+import { LiveDot, Monogram } from "@/components/ui/misc";
+import { SlotBoard, Perforation } from "@/components/landing/slot-board";
+import { useReveal, useScrollReveal } from "@/lib/motion";
 import { BRAND } from "@/lib/brand";
+import { cn } from "@/lib/utils";
 import { ROLE_HOME, type SessionUser } from "@/shared/schemas/auth";
 import type { Doctor } from "@/shared/schemas/clinic";
 
-const DAY_SHORT = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function formatWorkingDays(days: number[]): string {
-  const sorted = [...days].sort((a, b) => a - b);
-  if (sorted.length === 5 && sorted.join(",") === "1,2,3,4,5") return "Mon–Fri";
-  return sorted.map((d) => DAY_SHORT[d] ?? "").filter(Boolean).join(", ");
-}
-
-function initials(name: string): string {
-  return name
-    .replace(/^Dr\.?\s*/i, "")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join("");
-}
-
-const FEATURES = [
-  {
-    icon: Languages,
-    title: "Type or speak your request",
-    description:
-      "Chat in English or Roman Urdu, or dictate in English and edit the transcript. Follow live updates as the assistant checks your request.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Review before you confirm",
-    description:
-      "Check the doctor, date and time the assistant understood. Compare old and new details, then tap Confirm or reply “haan” within 15 minutes.",
-  },
-  {
-    icon: CalendarClock,
-    title: "Find a time or join the waitlist",
-    description:
-      "Choose a free 30-minute slot. If someone takes it, pick a nearby time or join the waitlist and check My appointments for openings.",
-  },
-  {
-    icon: Users,
-    title: "Keep everyone up to date",
-    description:
-      "Patients can return to saved chats. Reception sees changes on a live booking board, and doctors see their own daily schedules.",
-  },
-  {
-    icon: CalendarPlus,
-    title: "Track changes and set reminders",
-    description:
-      "See who changed a visit and when. Download a calendar file with the appointment in Pakistan time and a reminder one day before.",
-  },
-  {
-    icon: Lock,
-    title: "Keep your visits private",
-    description:
-      "Patients can access only their own bookings. The assistant directs emergency requests to urgent help and leaves diagnosis and medication advice to clinicians.",
-  },
+const WEEK = [
+  [1, "Mon"],
+  [2, "Tue"],
+  [3, "Wed"],
+  [4, "Thu"],
+  [5, "Fri"],
 ] as const;
 
-const STEPS = [
-  {
-    step: "01",
-    title: "Describe what you need",
-    body: "Ask to book a new visit, move an existing appointment, or check when a specialist is free.",
-  },
-  {
-    step: "02",
-    title: "Review confirmation card",
-    body: "Verify the doctor, date, and 30-minute slot on a clear summary card before anything is saved.",
-  },
-  {
-    step: "03",
-    title: "Confirmed & synced",
-    body: "Confirm to update the clinic schedule. You can then add the visit to your calendar.",
-  },
+const NAV = [
+  ["#how-it-works", "How it works"],
+  ["#specialists", "Doctors"],
+  ["#workspaces", "Workspaces"],
+  ["#features", "Promises"],
 ] as const;
 
-const WORKSPACES = [
+/** What the assistant will and won't do. Written as promises, not features. */
+const PROMISES = [
   {
-    role: "Patients",
-    route: "/chat",
-    icon: AudioLines,
-    summary: "Manage your visits alongside the chat.",
-    points: [
-      "Book, reschedule, or cancel in plain English or Roman Urdu",
-      "Book for a family member or add a reason for your visit",
-      "Move a visit to another day and keep the same time",
-    ],
+    title: "Nothing is saved until you say so",
+    body: "Every booking, move or cancellation shows the doctor, the full date and the time first. Tap Confirm or reply “haan” within 15 minutes, or nothing changes.",
   },
   {
-    role: "Reception",
-    route: "/reception",
-    icon: CalendarCheck2,
-    summary: "Check the clinic board, refreshed every 20 seconds.",
-    points: [
-      "Filter all appointments by doctor, date, or booking status",
-      "Switch to day-grid view to see open vs. booked slots",
-      "Inspect per-appointment change history and reset demo data",
-    ],
+    title: "Emergencies skip the queue",
+    body: "Mention chest pain, trouble breathing or heavy bleeding and the assistant stops booking and tells you to call 1122 or go to the nearest emergency department.",
   },
   {
-    role: "Doctors",
-    route: "/schedule",
-    icon: Stethoscope,
-    summary: "Review your day in a read-only schedule.",
-    points: [
-      "View upcoming booked patients grouped cleanly by date",
-      "See visit reasons and family booking notes at a glance",
-      "Scoped strictly to your own consultation schedule",
-    ],
+    title: "Your visits are yours alone",
+    body: "Patients only ever see their own appointments. Requests about someone else are refused before they reach the assistant.",
+  },
+  {
+    title: "Doctors give the advice",
+    body: "The assistant won’t diagnose or suggest medicine. It offers to book the right doctor instead.",
+  },
+  {
+    title: "A taken slot is never a dead end",
+    body: "If someone books your time first, you get the nearest free times as buttons, or you can join the waitlist for that slot.",
+  },
+  {
+    title: "It ends up in your calendar",
+    body: "Download a calendar invite (.ics) in Pakistan time with the clinic address and a reminder the day before. It opens in Apple, Google or Outlook Calendar.",
   },
 ] as const;
 
@@ -143,365 +72,607 @@ export function Landing({
 }) {
   const ctaHref = user ? ROLE_HOME[user.role] : "/login";
   const ctaLabel = user ? "Open workspace" : "Sign in";
+  const heroText = useRef<HTMLDivElement>(null);
+  const rest = useRef<HTMLDivElement>(null);
+  useReveal(heroText, [], { stagger: 0.08, y: 18 });
+  useScrollReveal(rest);
 
   return (
-    <div className="bg-background text-foreground min-h-dvh">
-      {/* Sticky Minimal Header */}
-      <header className="bg-background/90 sticky top-0 z-30 border-b backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-2 px-3 pt-2 sm:px-8 lg:h-16 lg:pt-0">
+    <div className="bg-background text-foreground min-h-dvh overflow-x-clip">
+      <header className="bg-background/85 sticky top-0 z-30 border-b backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-4 sm:px-8">
           <Link
             href="/"
-            className="flex items-center gap-2.5 font-semibold tracking-tight"
+            className="flex min-w-0 items-center gap-2.5"
+            aria-label={`${BRAND.name} home`}
           >
-            <BrandLogo className="size-8" />
-            <span className="text-[17px]">{BRAND.name}</span>
+            <BrandLogo className="size-8 shrink-0" />
+            <span className="font-display truncate text-xl font-medium">
+              {BRAND.name}
+            </span>
           </Link>
           <nav
             aria-label="Landing navigation"
-            className="text-muted-foreground order-last grid w-full grid-cols-2 text-center text-sm font-medium min-[400px]:flex min-[400px]:justify-between lg:order-none lg:w-auto lg:gap-6 [&_a]:py-2.5"
+            className="text-muted-foreground hidden items-center gap-7 text-sm md:flex"
           >
-            <a href="#features" className="hover:text-foreground transition-colors">
-              Features
-            </a>
-            <a href="#how-it-works" className="hover:text-foreground transition-colors">
-              How it works
-            </a>
-            <a href="#specialists" className="hover:text-foreground transition-colors">
-              Specialists
-            </a>
-            <a href="#workspaces" className="hover:text-foreground transition-colors">
-              Workspaces
-            </a>
+            {NAV.map(([href, label]) => (
+              <a key={href} href={href} className="hover:text-foreground transition-colors">
+                {label}
+              </a>
+            ))}
           </nav>
-          <div className="flex items-center gap-2.5">
-            <span className="tag hidden sm:inline-flex lg:hidden xl:inline-flex">
-              <Clock size={13} />
-              {todayLabel}
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="tag tag-muted hidden xl:inline-flex">
+              <span className="time">{todayLabel}</span>
             </span>
-            <Link href={ctaHref} className="action solid px-4">
-              {ctaLabel}
-              <ArrowRight size={15} />
-            </Link>
+            <ThemeToggle />
+            <Button asChild size="sm">
+              <Link href={ctaHref}>
+                {ctaLabel}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
         </div>
+        <nav
+          aria-label="Sections"
+          className="text-muted-foreground flex gap-5 overflow-x-auto px-4 pb-2.5 text-[13px] [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden"
+        >
+          {NAV.map(([href, label]) => (
+            <a key={href} href={href} className="hover:text-foreground shrink-0 py-1">
+              {label}
+            </a>
+          ))}
+        </nav>
       </header>
 
-      <main className="[&>section[id]]:scroll-mt-40 min-[400px]:[&>section[id]]:scroll-mt-28 lg:[&>section[id]]:scroll-mt-20">
-        {/* Asymmetric Hero Section */}
-        <section className="mx-auto max-w-[1200px] px-5 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-24">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-14">
-            <div className="space-y-6">
-              <div className="tag px-3 py-1.5 text-xs">
-                <Sparkles size={13} />
+      <main className="[&_section[id]]:scroll-mt-28 md:[&_section[id]]:scroll-mt-20">
+        {/* ---------------- Hero ---------------- */}
+        <section className="paper-grid relative border-b">
+          <div className="mx-auto grid max-w-[1200px] items-center gap-12 px-4 pt-12 pb-16 sm:px-8 sm:pt-20 sm:pb-24 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+            <div ref={heroText} className="min-w-0">
+              <p data-reveal className="eyebrow">
                 ShifaCare Family Clinic · Islamabad
-              </div>
-              <h1 className="text-4xl leading-[1.08] font-semibold tracking-[-0.035em] sm:text-5xl lg:text-[54px]">
-                Book a clinic visit
-                <br />
-                <span className="text-primary">in a conversation.</span>
+              </p>
+              <h1
+                data-reveal
+                className="font-display mt-5 text-[44px] leading-[1.02] font-medium sm:text-6xl lg:text-[76px]"
+              >
+                Your next visit,{" "}
+                <em className="text-primary font-normal">booked in a sentence.</em>
               </h1>
-              <p className="text-muted-foreground max-w-xl text-base leading-relaxed sm:text-lg">
-                Book, reschedule, or cancel appointments in English or Roman Urdu
-                with the ShifaCare assistant. See available times and review
-                the details before you confirm.
+              <p
+                data-reveal
+                className="text-muted-foreground mt-6 max-w-xl text-base leading-relaxed sm:text-lg"
+              >
+                Tell the clinic assistant what you need, in English or Roman
+                Urdu. It finds a free 30-minute slot with the right doctor and
+                shows you exactly what will change. You decide.
               </p>
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link href={ctaHref} className="action solid min-h-12 px-6 text-base">
-                  {user ? "Open workspace" : "Sign in to book"}
-                  <ArrowRight size={16} />
-                </Link>
-                <a
-                  href="#features"
-                  className="action min-h-12 px-5 text-base"
+              <div data-reveal className="mt-8 flex flex-wrap items-center gap-3">
+                <Button asChild size="lg">
+                  <Link href={ctaHref}>
+                    {user ? "Open workspace" : "Sign in to book"}
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild size="lg" variant="outline">
+                  <a href="#how-it-works">See a conversation</a>
+                </Button>
+              </div>
+              <dl
+                data-reveal
+                className="mt-10 grid max-w-md grid-cols-3 gap-4 border-t pt-5"
+              >
+                {[
+                  ["Mon–Fri", "Clinic days"],
+                  ["30 min", "Every visit"],
+                  ["PKT", "Asia/Karachi"],
+                ].map(([v, k]) => (
+                  <div key={k} className="min-w-0">
+                    <dt className="text-muted-foreground text-xs">{k}</dt>
+                    <dd className="time mt-1 text-lg font-semibold">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <SlotBoard className="mx-auto w-full max-w-[520px]" />
+          </div>
+        </section>
+
+        <div ref={rest}>
+          {/* ---------------- Conversation ---------------- */}
+          <section id="how-it-works" className="border-b">
+            <div className="mx-auto grid max-w-[1200px] gap-12 px-4 py-20 sm:px-8 sm:py-28 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+              <div className="min-w-0">
+                <p data-reveal className="eyebrow">How it works</p>
+                <h2
+                  data-reveal
+                  className="font-display mt-4 text-4xl leading-[1.05] font-medium sm:text-5xl"
                 >
-                  Explore features
-                </a>
-              </div>
-              <div className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium sm:text-sm">
-                <span className="inline-flex items-center gap-1.5">
-                  <Check size={15} className="text-primary" />
-                  Mon–Fri clinic hours
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check size={15} className="text-primary" />
-                  30-min slot grid
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check size={15} className="text-primary" />
-                  Calendar invite (.ics) & reminder
-                </span>
-              </div>
-            </div>
-
-            {/* Product Preview Card */}
-            <div className="surface shadow-elev-2 overflow-hidden rounded-3xl">
-              <div className="flex items-center justify-between border-b px-5 py-4">
-                <div className="flex items-center gap-3">
-                  <span className="tag size-9 justify-center">
-                    <AudioLines size={18} />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold">Booking assistant</p>
-                    <p className="text-muted-foreground text-xs">
-                      Example conversation
-                    </p>
-                  </div>
-                </div>
-                <span className="tag hidden sm:inline-flex">PKT · Asia/Karachi</span>
-              </div>
-              <div className="space-y-4 p-5">
-                <div className="flex justify-end">
-                  <div className="bg-primary text-primary-foreground max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 text-sm">
-                    Book Dr. Nadia tomorrow at 11:00 AM for a follow-up.
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <span className="tag size-8 shrink-0 justify-center">
-                    <AudioLines size={15} />
-                  </span>
-                  <div className="w-full space-y-3">
-                    <p className="text-sm leading-relaxed">
-                      Please review the details below and confirm to book this
-                      visit:
-                    </p>
-                    <div className="bg-background space-y-3 rounded-2xl border p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="tag">Book appointment</span>
-                        <span className="text-muted-foreground text-xs">
-                          Expires in 15m
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold">
-                          Dr. Nadia Rehman
-                        </p>
-                        <p className="text-muted-foreground text-xs">
-                          General Physician · Tomorrow at 11:00 AM
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <span className="action solid min-h-9 flex-1 text-xs">
-                          <Check size={14} />
-                          Confirm
-                        </span>
-                        <span className="action min-h-9 flex-1 text-xs">
-                          <X size={14} />
-                          Decline
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="bg-muted/60 text-muted-foreground border-t px-5 py-3 text-xs">
-                Nothing changes in the clinic schedule until you confirm.
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Core Features Bento Grid */}
-        <section id="features" className="border-t py-16 sm:py-20">
-          <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-            <div className="max-w-2xl space-y-3">
-              <p className="text-primary text-xs font-semibold tracking-[0.16em] uppercase">
-                Core features
-              </p>
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                From finding a time to getting a reminder
-              </h2>
-            </div>
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map(({ icon: Icon, title, description }) => (
-                <article
-                  key={title}
-                  className="surface flex flex-col justify-between p-6 transition-shadow hover:shadow-elev-2"
-                >
-                  <div>
-                    <span className="tag size-11 justify-center rounded-xl">
-                      <Icon size={20} />
-                    </span>
-                    <h3 className="mt-4 text-lg font-semibold tracking-tight">
-                      {title}
-                    </h3>
-                    <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-                      {description}
-                    </p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* How It Works */}
-        <section id="how-it-works" className="border-t py-16 sm:py-20">
-          <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-            <div className="max-w-xl space-y-2">
-              <p className="text-primary text-xs font-semibold tracking-[0.16em] uppercase">
-                How it works
-              </p>
-              <h2 className="text-3xl font-semibold tracking-tight">
-                Three steps from request to calendar
-              </h2>
-            </div>
-            <div className="mt-10 grid gap-5 md:grid-cols-3">
-              {STEPS.map((s) => (
-                <div key={s.step} className="surface p-6">
-                  <span className="text-primary font-mono text-xs font-semibold">
-                    STEP {s.step}
-                  </span>
-                  <h3 className="mt-2 text-lg font-semibold tracking-tight">
-                    {s.title}
-                  </h3>
-                  <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-                    {s.body}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Clinic Specialists */}
-        <section id="specialists" className="border-t py-16 sm:py-20">
-          <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-xl space-y-2">
-                <p className="text-primary text-xs font-semibold tracking-[0.16em] uppercase">
-                  Our specialists
-                </p>
-                <h2 className="text-3xl font-semibold tracking-tight">
-                  Dedicated family care physicians
+                  A conversation, <em className="font-normal">not a form.</em>
                 </h2>
+                <ol className="mt-10 space-y-8">
+                  {[
+                    [
+                      "Say it how you’d say it",
+                      "“Parson busy hoon, Friday kar do.” Type it, or dictate in English and edit the words before sending.",
+                    ],
+                    [
+                      "Check what it understood",
+                      "You see live progress while it checks, then a card comparing your current visit with the proposed one.",
+                    ],
+                    [
+                      "Confirm, and it’s done",
+                      "Reception’s board and your doctor’s schedule update straight away. Add the visit to your calendar.",
+                    ],
+                  ].map(([title, body], i) => (
+                    <li data-reveal key={title} className="grid grid-cols-[2.5rem_1fr] gap-4">
+                      <span className="font-display text-primary text-3xl leading-none italic">
+                        {i + 1}
+                      </span>
+                      <div>
+                        <h3 className="text-lg font-semibold">{title}</h3>
+                        <p className="text-muted-foreground mt-1.5 leading-relaxed">
+                          {body}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
               </div>
-              <Link href={ctaHref} className="action">
-                Check availability
-                <ArrowRight size={15} />
-              </Link>
-            </div>
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {doctors.map((d) => (
-                <div key={d.id} className="surface p-6">
-                  <div className="flex items-center gap-3.5">
-                    <span className="tag size-12 shrink-0 justify-center rounded-2xl text-sm font-semibold">
-                      {initials(d.name)}
-                    </span>
-                    <div>
-                      <h3 className="font-semibold tracking-tight">{d.name}</h3>
-                      <p className="text-muted-foreground text-sm">
-                        {d.speciality}
-                      </p>
-                    </div>
-                  </div>
-                  <dl className="mt-5 grid grid-cols-2 gap-3 border-t pt-4 text-sm">
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Working days
-                      </dt>
-                      <dd className="mt-0.5 font-medium">
-                        {formatWorkingDays(d.workingDays)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground text-xs">
-                        Consultation hours
-                      </dt>
-                      <dd className="mt-0.5 font-mono text-xs font-medium sm:text-sm">
-                        {d.startTime} – {d.endTime}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
 
-        {/* Workspaces by Role */}
-        <section id="workspaces" className="border-t py-16 sm:py-20">
-          <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
-            <div className="max-w-xl space-y-2">
-              <p className="text-primary text-xs font-semibold tracking-[0.16em] uppercase">
-                Role-based workspaces
-              </p>
-              <h2 className="text-3xl font-semibold tracking-tight">
-                Tailored for every clinic role
-              </h2>
-            </div>
-            <div className="mt-10 grid gap-5 lg:grid-cols-3">
-              {WORKSPACES.map(({ role, route, icon: Icon, summary, points }) => (
-                <div key={role} className="surface flex flex-col p-6">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="tag px-3 py-1">
-                      <Icon size={14} />
-                      {role}
-                    </span>
-                    <span className="text-muted-foreground font-mono text-xs">
-                      {route}
-                    </span>
+              <figure
+                aria-label="Example conversation with the booking assistant"
+                className="bg-card shadow-elev-2 min-w-0 self-start rounded-2xl border"
+              >
+                <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <BrandLogo className="size-8 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">Booking assistant</p>
+                      <p className="text-muted-foreground text-xs">Bilal Hassan · Tue 15 Dec</p>
+                    </div>
                   </div>
-                  <p className="mt-4 text-sm font-medium leading-relaxed">
-                    {summary}
+                  <span className="tag tag-muted">Example</span>
+                </div>
+                <div className="space-y-4 p-4 text-[15px] sm:p-6">
+                  <p
+                    data-reveal
+                    className="bg-primary text-primary-foreground ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md px-4 py-2.5"
+                  >
+                    Parson busy hoon, Friday kar do
                   </p>
-                  <ul className="text-muted-foreground mt-4 space-y-2.5 border-t pt-4 text-sm">
-                    {points.map((pt) => (
-                      <li key={pt} className="flex items-start gap-2">
-                        <Check
-                          size={15}
-                          className="text-primary mt-0.5 shrink-0"
-                        />
-                        <span>{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <p
+                    data-reveal
+                    className="text-muted-foreground flex items-center gap-2 text-xs"
+                  >
+                    <Check className="text-primary size-3.5" aria-hidden="true" />
+                    Found your Thursday visit
+                    <span aria-hidden="true">·</span>
+                    <Check className="text-primary size-3.5" aria-hidden="true" />
+                    Dr. Nadia is free Friday at 11:00
+                  </p>
+                  <div data-reveal className="bg-muted/70 max-w-[92%] rounded-2xl rounded-tl-md px-4 py-3">
+                    Aap ki Thursday wali appointment abhi booked hai. Friday 18
+                    December, 11:00 par shift kar doon?
+                  </div>
+                  <div
+                    data-reveal
+                    className="bg-background relative rounded-xl border"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-4 pb-3">
+                      <p className="font-medium">Dr. Nadia Rehman</p>
+                      <span className="tag tag-sun">Review by 09:15 PKT</span>
+                    </div>
+                    <Perforation notch="var(--card)" />
+                    <div className="grid grid-cols-2 gap-3 p-4 pt-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="text-muted-foreground text-xs">Current</p>
+                        <p className="text-muted-foreground mt-0.5 line-through">Thu 17 Dec</p>
+                        <p className="time text-muted-foreground text-xl line-through">11:00</p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-primary text-xs font-medium">Proposed</p>
+                        <p className="mt-0.5 font-medium">Fri 18 Dec</p>
+                        <p className="time text-xl font-semibold">11:00</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 border-t p-3" aria-hidden="true">
+                      <span className="bg-primary text-primary-foreground inline-flex h-9 flex-1 items-center justify-center rounded-md px-3 text-[13px] font-medium whitespace-nowrap">
+                        Confirm change
+                      </span>
+                      <span className="bg-card inline-flex h-9 flex-1 items-center justify-center rounded-md border px-3 text-[13px] font-medium whitespace-nowrap">
+                        Keep appointment
+                      </span>
+                    </div>
+                  </div>
+                  <p
+                    data-reveal
+                    className="bg-primary text-primary-foreground ml-auto w-fit rounded-2xl rounded-br-md px-4 py-2.5"
+                  >
+                    haan
+                  </p>
+                  <div data-reveal className="bg-accent text-accent-foreground flex max-w-[92%] items-start gap-2 rounded-2xl rounded-tl-md px-4 py-3">
+                    <Check className="mt-1 size-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      Done. Your appointment moved to Friday 18 December 2026 at{" "}
+                      <span className="time font-semibold">11:00</span>.
+                    </span>
+                  </div>
                 </div>
-              ))}
+              </figure>
             </div>
-          </div>
-        </section>
+          </section>
 
-        {/* Closing CTA Banner */}
-        <section className="mx-auto max-w-[1200px] px-5 pb-16 sm:px-8 sm:pb-24">
-          <div className="grid items-center gap-8 overflow-hidden rounded-3xl bg-[#104c49] p-8 text-white sm:p-12 lg:grid-cols-[1.1fr_0.9fr]">
-            <div className="space-y-4">
-              <p className="text-xs font-medium tracking-[0.18em] text-teal-100 uppercase">
-                Ready when you are
+          {/* ---------------- Doctors timetable ---------------- */}
+          <section id="specialists" className="bg-card border-b">
+            <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-8 sm:py-28">
+              <div className="flex flex-wrap items-end justify-between gap-6">
+                <div className="max-w-2xl">
+                  <p data-reveal className="eyebrow">Our doctors</p>
+                  <h2
+                    data-reveal
+                    className="font-display mt-4 text-4xl leading-[1.05] font-medium sm:text-5xl"
+                  >
+                    {doctors.length === 3 ? "Three doctors," : "Our doctors,"}{" "}
+                    <em className="font-normal">one honest timetable.</em>
+                  </h2>
+                </div>
+                <Button data-reveal asChild variant="outline">
+                  <Link href={ctaHref}>
+                    Check availability
+                    <ArrowUpRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+
+              {/* Desktop: a real timetable */}
+              <div data-reveal className="mt-12 hidden overflow-hidden rounded-2xl border md:block">
+                <table className="w-full table-fixed text-sm">
+                  <caption className="sr-only">Doctors’ working days and hours</caption>
+                  <thead className="bg-muted/60">
+                    <tr>
+                      <th scope="col" className="text-muted-foreground w-[32%] px-5 py-3 text-left text-xs font-medium">
+                        Doctor
+                      </th>
+                      {WEEK.map(([, d]) => (
+                        <th key={d} scope="col" className="text-muted-foreground px-2 py-3 text-center text-xs font-medium">
+                          {d}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {doctors.map((d) => (
+                      <tr key={d.id} className="bg-card">
+                        <th scope="row" className="px-5 py-4 text-left font-normal">
+                          <div className="flex items-center gap-3">
+                            <Monogram name={d.name} />
+                            <div className="min-w-0">
+                              <p className="font-semibold">{d.name}</p>
+                              <p className="text-muted-foreground text-xs">{d.speciality}</p>
+                            </div>
+                          </div>
+                        </th>
+                        {WEEK.map(([n, day]) => {
+                          const on = d.workingDays.includes(n);
+                          return (
+                            <td key={day} className="px-1.5 py-4 text-center">
+                              {on ? (
+                                <span className="bg-accent text-accent-foreground time inline-flex h-9 w-full items-center justify-center rounded-md text-[12px] font-medium lg:text-[13px]">
+                                  {d.startTime}–{d.endTime}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground/60 inline-flex h-9 items-center" aria-label="Not working">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Phones: one card per doctor with a day strip */}
+              <ul className="mt-10 space-y-3 md:hidden">
+                {doctors.map((d) => (
+                  <li data-reveal key={d.id} className="bg-background rounded-xl border p-4">
+                    <div className="flex items-center gap-3">
+                      <Monogram name={d.name} />
+                      <div className="min-w-0">
+                        <p className="font-semibold">{d.name}</p>
+                        <p className="text-muted-foreground text-xs">{d.speciality}</p>
+                      </div>
+                    </div>
+                    <div className="mt-4 grid grid-cols-5 gap-1.5">
+                      {WEEK.map(([n, day]) => {
+                        const on = d.workingDays.includes(n);
+                        return (
+                          <span
+                            key={day}
+                            className={cn(
+                              "flex h-9 items-center justify-center rounded-md text-xs font-medium",
+                              on ? "bg-accent text-accent-foreground" : "text-muted-foreground/60 border border-dashed",
+                            )}
+                          >
+                            <span className="sr-only">{on ? "Works" : "Off"} </span>
+                            {day}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <p className="text-muted-foreground mt-3 text-xs">
+                      Consultations <span className="time text-foreground">{d.startTime}–{d.endTime}</span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <p data-reveal className="text-muted-foreground mt-5 text-sm">
+                Closed Saturday and Sunday. The last slot starts 30 minutes before closing.
               </p>
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Start managing visits with ShifaCare
+            </div>
+          </section>
+
+          {/* ---------------- Workspaces ---------------- */}
+          <section id="workspaces" className="border-b">
+            <div className="mx-auto max-w-[1200px] px-4 py-20 sm:px-8 sm:py-28">
+              <p data-reveal className="eyebrow">Workspaces</p>
+              <h2
+                data-reveal
+                className="font-display mt-4 max-w-3xl text-4xl leading-[1.05] font-medium sm:text-5xl"
+              >
+                One schedule. <em className="font-normal">Three ways to see it.</em>
               </h2>
-              <p className="max-w-lg text-sm leading-relaxed text-teal-50 sm:text-base">
-                Sign in with your patient, reception, or doctor account—or try
-                one of the built-in demo accounts on the sign-in screen.
-              </p>
-              <div className="pt-2">
-                <Link
-                  href={ctaHref}
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-[#104c49] transition-colors hover:bg-teal-50"
+
+              <div className="mt-14 grid gap-5 lg:grid-cols-3">
+                <Workspace
+                  who="Patients"
+                  route="/chat"
+                  lead="Chat on one side, your appointments on the other."
+                  points={[
+                    "Book for yourself or a family member",
+                    "Move a visit, keep the same time",
+                    "Join a waitlist when a slot is taken",
+                  ]}
                 >
-                  {user ? "Go to your workspace" : "Sign in to ShifaCare"}
-                  <ArrowRight size={16} />
-                </Link>
+                  <div className="space-y-2 text-[13px]">
+                    <p className="bg-primary text-primary-foreground ml-auto w-fit rounded-xl rounded-br-sm px-3 py-1.5">
+                      Book Dr. Amna for my son
+                    </p>
+                    <div className="bg-card relative rounded-lg border">
+                      <div className="flex items-center justify-between gap-2 p-3 pb-2">
+                        <span className="font-medium">Dr. Amna Farooq</span>
+                        <span className="tag tag-sun">Not booked yet</span>
+                      </div>
+                      <Perforation notch="var(--muted)" />
+                      <div className="flex items-end justify-between p-3 pt-2">
+                        <span className="text-muted-foreground text-xs">Thu 17 Dec</span>
+                        <span className="time text-xl font-semibold">12:30</span>
+                      </div>
+                    </div>
+                  </div>
+                </Workspace>
+
+                <Workspace
+                  who="Reception"
+                  route="/reception"
+                  lead="The whole clinic on one board that keeps itself current."
+                  points={[
+                    "Filter by doctor, date or status",
+                    "Switch to the day grid to spot free slots",
+                    "Open any visit to see who changed what",
+                  ]}
+                >
+                  <div className="bg-card rounded-lg border text-[13px]">
+                    <div className="text-muted-foreground flex items-center gap-2 border-b px-3 py-2 text-xs">
+                      <LiveDot />
+                      Live · refreshes every 20 seconds
+                    </div>
+                    {[
+                      ["Bilal Hassan", "Dr. Nadia", "Fri 11:00", "Moved"],
+                      ["Usama Tariq", "Dr. Kashif", "Wed 16:00", "Booked"],
+                      ["Rabia Anwar", "Dr. Amna", "Thu 11:00", "Booked"],
+                    ].map(([p, d, t, s]) => (
+                      <div key={p} className="grid grid-cols-[1fr_auto] items-center gap-2 border-b px-3 py-2 last:border-0">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{p}</p>
+                          <p className="text-muted-foreground truncate text-xs">
+                            {d} · <span className="time">{t}</span>
+                          </p>
+                        </div>
+                        <span className={cn("tag", s === "Moved" && "tag-sun")}>{s}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Workspace>
+
+                <Workspace
+                  who="Doctors"
+                  route="/schedule"
+                  lead="A quiet, read-only list of who is coming in."
+                  points={[
+                    "Only your own patients, grouped by day",
+                    "Visit reasons and family bookings at a glance",
+                    "Nothing to edit, nothing to break",
+                  ]}
+                >
+                  <div className="bg-card rounded-lg border text-[13px]">
+                    <p className="font-display border-b px-3 py-2 text-base">Wednesday 16 December</p>
+                    {[
+                      ["15:30", "Hira Siddiqui", "Tooth sensitivity"],
+                      ["16:00", "Usama Tariq", "Check-up"],
+                    ].map(([t, p, r]) => (
+                      <div key={t} className="flex items-center gap-3 border-b px-3 py-2 last:border-0">
+                        <span className="time text-primary w-11 shrink-0 font-semibold">{t}</span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{p}</p>
+                          <p className="text-muted-foreground truncate text-xs">{r}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Workspace>
               </div>
             </div>
-            <div className="hidden overflow-hidden rounded-2xl bg-[#0c3c39]/60 lg:block">
-              <ClinicArt />
+          </section>
+
+          {/* ---------------- Promises ---------------- */}
+          <section id="features" className="border-b">
+            <div className="mx-auto grid max-w-[1200px] gap-12 px-4 py-20 sm:px-8 sm:py-28 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+              <div className="min-w-0">
+                <p data-reveal className="eyebrow">What it will and won’t do</p>
+                <h2
+                  data-reveal
+                  className="font-display mt-4 text-4xl leading-[1.05] font-medium sm:text-5xl"
+                >
+                  Careful by <em className="font-normal">design.</em>
+                </h2>
+                <div
+                  data-reveal
+                  role="note"
+                  className="border-destructive/25 bg-destructive/5 mt-8 rounded-xl border p-5"
+                >
+                  <p className="text-destructive font-semibold">In an emergency, don’t book. Call.</p>
+                  <p className="text-muted-foreground mt-1.5 text-sm">
+                    For chest pain, difficulty breathing or severe bleeding, call
+                    Rescue 1122 or go to the nearest emergency department.
+                  </p>
+                  <Button asChild variant="destructive" size="sm" className="mt-4">
+                    <a href="tel:1122">
+                      <Phone className="size-4" aria-hidden="true" />
+                      Call 1122
+                    </a>
+                  </Button>
+                </div>
+              </div>
+              <ol className="divide-y border-y">
+                {PROMISES.map((p, i) => (
+                  <li data-reveal key={p.title} className="grid grid-cols-[2.25rem_1fr] gap-4 py-6">
+                    <span className="time text-muted-foreground pt-0.5 text-sm">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-semibold">{p.title}</h3>
+                      <p className="text-muted-foreground mt-1.5 leading-relaxed">{p.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
             </div>
-          </div>
-        </section>
+          </section>
+
+          {/* ---------------- Closing ---------------- */}
+          <section className="px-4 py-16 sm:px-8 sm:py-24">
+            <div
+              data-reveal
+              className="bg-deep text-deep-foreground mx-auto grid max-w-[1200px] items-center gap-10 overflow-hidden rounded-3xl p-8 sm:p-14 lg:grid-cols-[1.1fr_0.9fr]"
+            >
+              <div className="min-w-0">
+                <p className="text-deep-foreground/70 font-mono text-[11px] tracking-[0.14em] uppercase">
+                  Ready when you are
+                </p>
+                <h2 className="font-display mt-4 text-4xl leading-[1.05] font-medium sm:text-5xl">
+                  Come in when it <em className="font-normal">suits you.</em>
+                </h2>
+                <p className="text-deep-foreground/70 mt-5 max-w-md leading-relaxed">
+                  Sign in as a patient, receptionist or doctor. The sign-in page
+                  lists demo accounts you can try straight away.
+                </p>
+                <Button asChild size="lg" className="bg-deep-foreground text-deep hover:bg-deep-foreground/90 mt-8">
+                  <Link href={ctaHref}>
+                    {user ? "Go to your workspace" : "Sign in to ShifaCare"}
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </div>
+              <SlotBoard tone="deep" compact className="hidden w-full lg:block" />
+            </div>
+          </section>
+        </div>
       </main>
 
-      {/* Minimal Footer */}
-      <footer className="border-t py-8">
-        <div className="text-muted-foreground mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-5 text-sm sm:px-8">
-          <div className="flex items-center gap-2 font-medium text-foreground">
-            <BrandLogo className="size-6" />
-            <span>{BRAND.name} Family Clinic · Islamabad</span>
+      <footer className="border-t">
+        <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-12 sm:grid-cols-[1.4fr_1fr_1fr] sm:px-8">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <BrandLogo className="size-7" />
+              <span className="font-display text-lg font-medium">{BRAND.name} Family Clinic</span>
+            </div>
+            <p className="text-muted-foreground mt-3 max-w-xs text-sm">
+              Islamabad. A demonstration clinic: doctors, patients and
+              appointments here are fictional.
+            </p>
           </div>
-          <p>Mon–Fri · 30-minute appointments · Asia/Karachi (PKT)</p>
+          <div>
+            <p className="eyebrow">Hours</p>
+            <ul className="text-muted-foreground mt-3 space-y-1.5 text-sm">
+              <li>Monday to Friday</li>
+              <li>30-minute appointments</li>
+              <li>Pakistan time (PKT)</li>
+            </ul>
+          </div>
+          <div>
+            <p className="eyebrow">Explore</p>
+            <ul className="mt-3 space-y-1.5 text-sm">
+              {NAV.map(([href, label]) => (
+                <li key={href}>
+                  <a href={href} className="text-muted-foreground hover:text-foreground">
+                    {label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <Link href={ctaHref} className="text-primary font-medium hover:underline">
+                  {ctaLabel}
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div className="text-muted-foreground mx-auto flex max-w-[1200px] flex-wrap justify-between gap-2 border-t px-4 py-5 text-xs sm:px-8">
+          <span>© 2026 {BRAND.name}</span>
+          <span>Emergency? Call 1122.</span>
         </div>
       </footer>
     </div>
+  );
+}
+
+function Workspace({
+  who,
+  route,
+  lead,
+  points,
+  children,
+}: {
+  who: string;
+  route: string;
+  lead: string;
+  points: readonly string[];
+  children: React.ReactNode;
+}) {
+  return (
+    <article data-reveal className="bg-card flex min-w-0 flex-col rounded-2xl border">
+      <div className="bg-muted/60 rounded-t-2xl border-b p-4 sm:p-5">{children}</div>
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-display text-2xl font-medium">{who}</h3>
+          <span className="time text-muted-foreground text-xs">{route}</span>
+        </div>
+        <p className="mt-2 font-medium">{lead}</p>
+        <ul className="text-muted-foreground mt-4 space-y-2 text-sm">
+          {points.map((p) => (
+            <li key={p} className="flex gap-2">
+              <Check className="text-primary mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </article>
   );
 }
