@@ -6,24 +6,24 @@
 /* Change the brand in ONE place: edit --primary below.
    Clean neutral surfaces + ONE accent (deep teal). Semantic colours are for status only. */
 :root {
-  --background: #f6f7f9;
-  --foreground: #14171c;
+  --background: #f7f8f5;
+  --foreground: #172f32;
   --card: #ffffff;
-  --card-foreground: #14171c;
-  --primary: #0f6b6e;
+  --card-foreground: #172f32;
+  --primary: #0f766e;
   --primary-foreground: #ffffff;
   --secondary: #eef0f3;
-  --secondary-foreground: #14171c;
+  --secondary-foreground: #172f32;
   --muted: #f0f2f5;
-  --muted-foreground: #4b5361;
+  --muted-foreground: #526667;
   --accent: #e8f2f1;
   --accent-foreground: #0b4f51;
   --destructive: #c0352b;
   --success: #17744a;
   --warning: #9a6400;
-  --border: #dfe3e9;
+  --border: #dce5e1;
   --input: #c9d0da;
-  --ring: #0f6b6e;
+  --ring: #0f766e;
   --radius: 0.5rem;
   --sidebar: #ffffff;
   --shadow-color: 220 20% 20%;
@@ -263,3 +263,20 @@ input::-webkit-calendar-picker-indicator {
 input::-webkit-calendar-picker-indicator:hover { opacity: 1; background-color: var(--muted); }
 input::-webkit-datetime-edit-fields-wrapper { padding: 0; }
 input::-webkit-datetime-edit-text { color: var(--muted-foreground); }
+
+@layer components {
+ .surface { @apply min-w-0 rounded-2xl border bg-card shadow-[0_3px_12px_#153a3006]; }
+ .lineup { @apply flex items-center gap-2; }
+ .hint { @apply text-sm text-muted-foreground; }
+ .action { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border bg-card px-3 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground; }
+ .solid { @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground; }
+ .danger { @apply border-transparent bg-destructive text-white hover:bg-destructive/90 hover:text-white; }
+ .tag { @apply inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground; }
+ .heading { @apply text-lg font-semibold tracking-tight; }
+ .fail { @apply rounded-xl border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive; }
+ .control { @apply min-h-11 min-w-0 rounded-xl border bg-card px-3 text-sm; }
+}
+button:enabled, summary {cursor:pointer}
+button:disabled {opacity:.55;cursor:default}
+:focus-visible {outline: 2px solid var(--primary);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
