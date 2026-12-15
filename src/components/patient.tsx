@@ -11,12 +11,18 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import {
+  proposeChange,
   confirmPending,
   declinePending,
   getChatHistory,
   streamChat,
 } from "@/lib/clinic-api";
-import type { ChatMessage, ConfirmationCard } from "@/shared/schemas/clinic";
+import { VisitPicker, type Picker } from "./visit-picker";
+import type {
+  ChatMessage,
+  ConfirmationCard,
+  ProposeRequest,
+} from "@/shared/schemas/clinic";
 import { Composer } from "./composer";
 import { Visits } from "./visits";
 import { Proposal } from "./proposal";
@@ -37,16 +43,17 @@ const prompts = [
   {
     icon: CalendarPlus,
     label: "Book a visit",
-    text: "Book me with the dentist on Wednesday at 4",
+    kind: "BOOK",
   },
   {
     icon: CalendarClock,
     label: "Reschedule",
-    text: "Move my appointment to Friday, same time",
+    kind: "RESCHEDULE",
   },
-  { icon: CalendarX2, label: "Cancel a visit", text: "Cancel my appointment" },
-];
+  { icon: CalendarX2, label: "Cancel a visit", kind: "CANCEL" },
+] as const;
 export function Patient({ name }: { name: string }) {
+  const [picker, open] = useState<Picker | null>(null);
   const [tab, setTab] = useState(false);
   const [draft, edit] = useState("");
   const [progress, setProgress] = useState("");
@@ -63,6 +70,7 @@ export function Patient({ name }: { name: string }) {
     queryFn: getChatHistory,
     staleTime: 0,
     refetchOnWindowFocus: !busy,
+    refetchInterval: busy ? false : 15000,
   });
   const messages = history.data ?? [];
   const last = messages.at(-1);
@@ -86,6 +94,41 @@ export function Patient({ name }: { name: string }) {
     setTab(false);
     edit(text);
     requestAnimationFrame(() => document.getElementById("message")?.focus());
+  }
+  function choose(action: Picker) {
+    if (busy || uncertain) {
+      setTab(false);
+      return;
+    }
+    if (action.kind === "CANCEL" && action.visit)
+      void propose({ kind: "CANCEL", appointmentId: action.visit.id });
+    else open(action);
+  }
+  async function propose(input: ProposeRequest) {
+    if (busy) return;
+    open(null);
+    setTab(false);
+    follow.current = true;
+    setJump(false);
+    setProgress(
+      input.kind === "CANCEL"
+        ? "Finding your appointment…"
+        : "Checking this time…",
+    );
+    try {
+      await client.cancelQueries({ queryKey: ["conversation"] });
+      const result = await proposeChange(input);
+      append(
+        result.status === "CARD"
+          ? { ...line(result.card.summary), card: result.card }
+          : { ...line(result.message), options: result.options },
+      );
+    } catch {
+      setUncertain(true);
+    } finally {
+      setProgress("");
+      setSlow(false);
+    }
   }
   async function check() {
     setProgress("Checking your appointments…");
@@ -177,6 +220,13 @@ export function Patient({ name }: { name: string }) {
   }
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
+      {picker && (
+        <VisitPicker
+          action={picker}
+          close={() => open(null)}
+          submit={propose}
+        />
+      )}
       <div className="flex gap-2 lg:hidden">
         {["Chat", "My appointments"].map((t, i) => (
           <button
@@ -204,14 +254,25 @@ export function Patient({ name }: { name: string }) {
           (tab ? "hidden" : "flex")
         }
       >
-        <header className="lineup border-b px-4 py-3 sm:px-6 sm:py-5">
-          <span className="tag size-10 justify-center">
+        <header className="lineup border-b px-3 py-3 sm:px-6 sm:py-5">
+          <span className="tag hidden size-10 justify-center sm:flex">
             <AudioLines size={21} />
           </span>
           <div>
-            <h1 className="heading">Booking assistant</h1>
-            <p className="hint text-xs">ShifaCare Family Clinic · Islamabad</p>
+            <h1 className="heading text-base sm:text-lg">Booking assistant</h1>
+            <p className="hint hidden text-xs sm:block">
+              ShifaCare Family Clinic · Islamabad
+            </p>
           </div>
+          {messages.length > 0 && last?.kind !== "EMERGENCY" && (
+            <button
+              className="action ml-auto shrink-0"
+              disabled={busy || uncertain}
+              onClick={() => choose({ kind: "BOOK" })}
+            >
+              Book a visit
+            </button>
+          )}
         </header>
         <div
           ref={panel}
@@ -238,11 +299,11 @@ export function Patient({ name }: { name: string }) {
                 How can I help with your appointment today?
               </p>
               <div className="space-y-2">
-                {prompts.map(({ icon: Icon, label, text }) => (
+                {prompts.map(({ icon: Icon, label, kind }) => (
                   <button
                     key={label}
                     className="action min-h-12 w-full justify-start gap-3"
-                    onClick={() => fill(text)}
+                    onClick={() => choose({ kind })}
                   >
                     <Icon className="text-primary" size={18} />
                     {label}
@@ -315,14 +376,11 @@ export function Patient({ name }: { name: string }) {
                                   disabled={busy}
                                   className="action text-primary"
                                   onClick={() =>
-                                    request(
-                                      (s.action === "RESCHEDULE"
-                                        ? "Move my appointment to "
-                                        : "Book ") +
-                                        s.label +
-                                        " with " +
-                                        s.doctorName,
-                                    )
+                                    choose({
+                                      kind: s.action ?? "BOOK",
+                                      doctorId: s.doctorId,
+                                      option: s,
+                                    })
                                   }
                                 >
                                   {s.label}
@@ -403,7 +461,7 @@ export function Patient({ name }: { name: string }) {
           "min-h-0 overflow-y-auto pb-2 lg:block " + (tab ? "block" : "hidden")
         }
       >
-        <Visits name={name} ask={fill} />
+        <Visits ask={choose} />
       </aside>
     </div>
   );

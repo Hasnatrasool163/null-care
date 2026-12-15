@@ -15,7 +15,8 @@ export function useVisits() {
   return useQuery({
     queryKey: ["visits"],
     queryFn: () => listAppointments(),
-    refetchInterval: 10000,
+    staleTime: 5000,
+    refetchInterval: 20000,
     refetchOnWindowFocus: true,
   });
 }

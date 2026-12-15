@@ -12,16 +12,6 @@ import type {
   ProposeResult,
   SlotsResponse,
 } from "@/shared/schemas/clinic";
-import * as mocks from "@/lib/clinic-mocks";
-
-/**
- * The ONLY module screens use to talk to the clinic backend.
- * Set NEXT_PUBLIC_USE_MOCKS=true to run the UI against in-memory fixtures (no API/DB needed).
- */
-export const USE_MOCKS =
-  process.env.NODE_ENV === "development" &&
-  process.env.NEXT_PUBLIC_USE_MOCKS === "true";
-
 function qs(params: Record<string, string | undefined>) {
   const s = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v) s.set(k, v);
@@ -30,21 +20,18 @@ function qs(params: Record<string, string | undefined>) {
 }
 
 export function getClinicInfo(): Promise<ClinicInfo> {
-  if (USE_MOCKS) return mocks.getClinicInfo();
   return api<ClinicInfo>("/api/clinic/info");
 }
 
 export function listAppointments(
   filter: AppointmentFilter = {},
 ): Promise<Appointment[]> {
-  if (USE_MOCKS) return mocks.listAppointments(filter);
   return api<Appointment[]>(
     `/api/appointments${qs({ doctorId: filter.doctorId, date: filter.date, status: filter.status })}`,
   );
 }
 
 export function getAppointmentHistory(id: string): Promise<ChangeLogEntry[]> {
-  if (USE_MOCKS) return mocks.getAppointmentHistory(id);
   return api<ChangeLogEntry[]>(`/api/appointments/${id}/history`);
 }
 
@@ -52,12 +39,10 @@ export function getSlots(
   doctorId: string,
   date: string,
 ): Promise<SlotsResponse> {
-  if (USE_MOCKS) return mocks.getSlots(doctorId, date);
   return api<SlotsResponse>(`/api/slots${qs({ doctorId, date })}`);
 }
 
 export function proposeChange(req: ProposeRequest): Promise<ProposeResult> {
-  if (USE_MOCKS) return mocks.propose(req);
   return api<ProposeResult>("/api/appointments/propose", {
     method: "POST",
     body: req,
@@ -65,7 +50,6 @@ export function proposeChange(req: ProposeRequest): Promise<ProposeResult> {
 }
 
 export function confirmPending(pendingId: string): Promise<ConfirmResult> {
-  if (USE_MOCKS) return mocks.confirm(pendingId);
   return api<ConfirmResult>(`/api/pending/${pendingId}/confirm`, {
     method: "POST",
     body: {},
@@ -73,7 +57,6 @@ export function confirmPending(pendingId: string): Promise<ConfirmResult> {
 }
 
 export function declinePending(pendingId: string): Promise<DeclineResult> {
-  if (USE_MOCKS) return mocks.decline(pendingId);
   return api<DeclineResult>(`/api/pending/${pendingId}/decline`, {
     method: "POST",
     body: {},
@@ -81,25 +64,18 @@ export function declinePending(pendingId: string): Promise<DeclineResult> {
 }
 
 export function getChatHistory(): Promise<ChatMessage[]> {
-  if (USE_MOCKS) return mocks.getChatHistory();
   return api<ChatMessage[]>("/api/chat/history");
 }
 
 export function resetDemoData(): Promise<unknown> {
-  if (USE_MOCKS) return mocks.reset();
   return api<unknown>("/api/admin/reset", { method: "POST", body: {} });
 }
 
 /** Downloads the .ics file for an appointment. Throws Error with a readable message on failure. */
 export async function downloadCalendar(appt: Appointment): Promise<void> {
-  let blob: Blob;
-  if (USE_MOCKS) {
-    blob = new Blob([mocks.icsFor(appt)], { type: "text/calendar" });
-  } else {
-    const res = await fetch(`/api/appointments/${appt.id}/calendar.ics`);
-    if (!res.ok) throw new Error("Could not download the calendar file.");
-    blob = await res.blob();
-  }
+  const res = await fetch(`/api/appointments/${appt.id}/calendar.ics`);
+  if (!res.ok) throw new Error("Could not download the calendar file.");
+  const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -120,7 +96,6 @@ export async function streamChat(
   onEvent: (e: ChatStreamEvent) => void | Promise<void>,
   signal?: AbortSignal,
 ): Promise<void> {
-  if (USE_MOCKS) return mocks.streamChat(message, onEvent);
   const fail = (text: string) =>
     onEvent({ type: "error", code: "AI_UNAVAILABLE", text });
   let res: Response;

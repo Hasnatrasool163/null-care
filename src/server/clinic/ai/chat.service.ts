@@ -12,14 +12,12 @@ import type { SessionUser } from "@/shared/schemas/auth";
 import { structured } from "@/lib/llm";
 import { buildCalendar, isPast, slotLabel } from "../clock";
 import {
-  doctorsBySpeciality,
-  findDoctorByName,
-  getDoctor,
   listAppointmentsForPatient,
   listDoctors,
+  takenKeys,
   takenTimes,
 } from "../clinic.repo";
-import { normalizeTime, slotGrid, toMinutes, validateSlot } from "../rules";
+import { isWorkingDay, normalizeTime, slotGrid, slotKey, toMinutes, validateSlot } from "../rules";
 import { planBook, planCancel, planReschedule } from "../planner";
 import {
   confirmPending,
@@ -102,14 +100,24 @@ async function freeSlotsAhead(
   max = MAX_OPTIONS,
   action?: "BOOK" | "RESCHEDULE",
 ): Promise<SlotOption[]> {
+  const days = buildCalendar(21);
+  if (!days.length) return [];
+  const taken = await takenKeys(d.id, days[0].date, days[days.length - 1].date);
+  const grid = slotGrid(d);
   const out: SlotOption[] = [];
-  for (const day of buildCalendar(21)) {
+  for (const day of days) {
     if (out.length >= max) break;
-    if (validateSlot(d, day.date, slotGrid(d)[0] ?? "00:00") === "CLOSED_WEEKEND") continue;
-    const s = await freeSlots(d, day.date, null, 3, action);
-    out.push(...s);
+    if (!isWorkingDay(d, day.date)) continue;
+    let perDay = 0;
+    for (const t of grid) {
+      if (out.length >= max || perDay >= 3) break;
+      if (!taken.has(slotKey(day.date, t)) && validateSlot(d, day.date, t) === null) {
+        out.push(toOption(d, day.date, t, action));
+        perDay++;
+      }
+    }
   }
-  return out.slice(0, max);
+  return out;
 }
 
 async function send(ctx: Ctx, out: Out): Promise<void> {
@@ -156,17 +164,37 @@ async function present(
   });
 }
 
-async function resolveDoctor(
+function matchDoctorByName(doctors: Doctor[], text: string): Doctor | null {
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t && !["dr", "doctor", "doc", "dr."].includes(t));
+  if (tokens.length === 0) return null;
+  const norm = (d: Doctor) => d.name.toLowerCase().replace(/[^a-z\s]/g, " ");
+  const all = doctors.filter((d) => tokens.every((t) => norm(d).split(/\s+/).some((w) => w.startsWith(t))));
+  if (all.length === 1) return all[0];
+  const any = doctors.filter((d) => tokens.some((t) => t.length >= 3 && norm(d).split(/\s+/).includes(t)));
+  return any.length === 1 ? any[0] : null;
+}
+
+function filterDoctorsBySpeciality(doctors: Doctor[], s: string): Doctor[] {
+  const prefix = s.toUpperCase() === "GENERAL" ? "general" : s.toUpperCase() === "DENTIST" ? "dentist" : "paediatric";
+  return doctors.filter((d) => d.speciality.toLowerCase().startsWith(prefix));
+}
+
+function resolveDoctor(
+  doctors: Doctor[],
   intent: Intent,
-): Promise<{ doctor: Doctor | null; unknown?: string }> {
+): { doctor: Doctor | null; unknown?: string } {
   let unknown: string | undefined;
   if (intent.doctor) {
-    const d = await findDoctorByName(intent.doctor);
+    const d = matchDoctorByName(doctors, intent.doctor);
     if (d) return { doctor: d };
     unknown = intent.doctor;
   }
   if (intent.speciality) {
-    const list = await doctorsBySpeciality(intent.speciality);
+    const list = filterDoctorsBySpeciality(doctors, intent.speciality);
     if (list.length === 1) return { doctor: list[0] };
   }
   return { doctor: null, unknown };
@@ -265,7 +293,7 @@ async function handleReschedule(
   explicitTime: string | null,
 ): Promise<void> {
   const { lang } = ctx;
-  const doctor = (await getDoctor(appt.doctorId)) ?? null;
+  const doctor = ctx.doctors.find((d) => d.id === appt.doctorId) ?? null;
   let time = explicitTime;
   if (!time && hour !== null && doctor)
     time = normalizeTime(doctor, hour, intent.minute, intent.meridiem);
@@ -393,7 +421,7 @@ async function dispatchIntent(
     case "DECLINE":
       return pending ? doDecline(ctx, pending) : send(ctx, T.declined(lang));
     case "AVAILABILITY": {
-      const { doctor, unknown } = await resolveDoctor(intent);
+      const { doctor, unknown } = resolveDoctor(ctx.doctors, intent);
       return handleAvailability(ctx, intent, doctor, unknown, date);
     }
     case "CANCEL": {
@@ -439,9 +467,9 @@ async function dispatchIntent(
       if (!kind) return send(ctx, T.unclear(lang));
 
       if (kind === "BOOK") {
-        let { doctor, unknown } = await resolveDoctor(intent);
+        let { doctor, unknown } = resolveDoctor(ctx.doctors, intent);
         if (!doctor && adjusts && pending) {
-          doctor = (await findDoctorByName(pending.card.doctorName)) ?? null;
+          doctor = matchDoctorByName(ctx.doctors, pending.card.doctorName);
           unknown = undefined;
         } else if (!doctor && followsOptions) {
           doctor = ctx.doctors.find((d) => d.id === lastOpts[0].doctorId) ?? null;

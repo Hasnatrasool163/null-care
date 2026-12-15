@@ -1,9 +1,8 @@
 "use client";
 import Link from "next/link";
-import { DemoAccounts, emailOf, groups } from "./demo-accounts";
+import { DemoAccounts } from "./demo-accounts";
 import { ClinicDate } from "./clinic";
 import { ClinicArt } from "./clinic-art";
-import { USE_MOCKS } from "@/lib/clinic-api";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -49,19 +48,6 @@ export function AuthForm() {
   async function onSubmit(values: LoginInput) {
     setFailed(null);
     try {
-      if (process.env.NODE_ENV === "development" && USE_MOCKS) {
-        if (
-          values.password !== "Demo123!" ||
-          !Object.values(groups)
-            .flat()
-            .some((name) => emailOf(name) === values.email)
-        ) {
-          setFailed("Choose a demo account to preview the app.");
-          return;
-        }
-        router.replace("/preview?account=" + values.email.split("@")[0]);
-        return;
-      }
       const user = await api<SessionUser>("/api/auth/login", {
         method: "POST",
         body: values,

@@ -7,7 +7,6 @@ import {
   getSlots,
   getAppointmentHistory,
   resetDemoData,
-  USE_MOCKS,
 } from "@/lib/clinic-api";
 import type { Appointment, ClinicInfo, Doctor } from "@/shared/schemas/clinic";
 import { Dialog, DialogTrigger, DialogClose, DialogContent } from "./ui/dialog";
@@ -21,12 +20,13 @@ import {
   longDate,
 } from "./clinic";
 
-function Reset() {
+function Reset({ restored }: { restored: () => void }) {
   const [open, set] = useState(false);
   const client = useQueryClient();
   const reset = useMutation({
     mutationFn: resetDemoData,
     onSuccess: async () => {
+      restored();
       await client.invalidateQueries();
       set(false);
       toast.success("Demo restored to three appointments.");
@@ -75,7 +75,8 @@ function History({ visit: a }: { visit: Appointment }) {
   const history = useQuery({
     queryKey: ["history", a.id],
     queryFn: () => getAppointmentHistory(a.id),
-    refetchInterval: 10000,
+    staleTime: 5000,
+    refetchInterval: 20000,
   });
   return (
     <DialogContent
@@ -131,7 +132,8 @@ function Slots({
   const q = useQuery({
     queryKey: ["slots", doctor.id, date],
     queryFn: () => getSlots(doctor.id, date),
-    refetchInterval: 10000,
+    staleTime: 5000,
+    refetchInterval: 20000,
     refetchOnWindowFocus: true,
   });
   return (
@@ -160,11 +162,14 @@ function Slots({
             }
           >
             <span>{s.time}</span>
-            {!s.free
-              ? (s.patientName ?? "Booked")
-              : date + s.time <= info.today + info.nowTime
-                ? "Past"
-                : "Available"}
+            <span className="wrap-anywhere">
+              {s.patientName ??
+                (date + s.time <= info.today + info.nowTime
+                  ? "Past"
+                  : s.free
+                    ? "Available"
+                    : "Booked")}
+            </span>
           </div>
         ))
       )}
@@ -180,6 +185,7 @@ function Reception({
   info: ClinicInfo;
   visits: Appointment[];
 }) {
+  const [viewing, view] = useState("");
   const [doctor, setDoctor] = useState("");
   const [date, setDate] = useState("");
   const [status, setStatus] = useState("");
@@ -290,7 +296,7 @@ function Reception({
             </p>
           )}
           {filtered.map((a) => (
-            <Dialog key={a.id}>
+            <Dialog key={a.id} onOpenChange={(open) => view(open ? a.id : "")}>
               <DialogTrigger
                 className={row + " hover:bg-accent/40 w-full border-t p-5"}
               >
@@ -323,7 +329,7 @@ function Reception({
                 </span>
                 <ChevronRight size={17} className="hidden md:block" />
               </DialogTrigger>
-              <History visit={a} />
+              {viewing === a.id && <History visit={a} />}
             </Dialog>
           ))}
         </section>
@@ -332,6 +338,7 @@ function Reception({
   );
 }
 export function Staff({ doctor }: { doctor?: string }) {
+  const [revision, refresh] = useState(0);
   const clinic = useClinic(),
     visits = useVisits();
   const appointments = [...(visits.data ?? [])].sort((a, b) =>
@@ -340,8 +347,7 @@ export function Staff({ doctor }: { doctor?: string }) {
   const upcoming = appointments.filter(
     (a) =>
       a.status === "BOOKED" &&
-      (!USE_MOCKS || a.doctorName.includes(doctor ?? "")) &&
-      a.date + a.time >=
+      a.date + a.time >
         (clinic.data?.today ?? "") + (clinic.data?.nowTime ?? ""),
   );
   return (
@@ -355,7 +361,7 @@ export function Staff({ doctor }: { doctor?: string }) {
             {doctor ?? "Select an appointment to review its history."}
           </p>
         </div>
-        {!doctor && <Reset />}
+        {!doctor && <Reset restored={() => refresh((n) => n + 1)} />}
       </header>
       {clinic.isPending || visits.isPending ? (
         <TableSkeleton />
@@ -393,7 +399,7 @@ export function Staff({ doctor }: { doctor?: string }) {
           ))}
         </>
       ) : (
-        <Reception info={clinic.data} visits={appointments} />
+        <Reception key={revision} info={clinic.data} visits={appointments} />
       )}
     </div>
   );
