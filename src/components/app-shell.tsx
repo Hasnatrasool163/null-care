@@ -1,12 +1,12 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOut, WifiOff } from "lucide-react";
+import { WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { Navigation } from "./navigation";
 import { ClinicDate } from "./clinic";
 import { api, ApiClientError } from "@/lib/api-client";
-import { ROLE_LABEL, type SessionUser } from "@/shared/schemas/auth";
+import type { SessionUser } from "@/shared/schemas/auth";
 
 export function AppShell({
   user,
@@ -109,36 +109,10 @@ export function AppShell({
     );
   return (
     <Navigation
-      role={user.role}
-      account={
-        <>
-          <div className="text-muted-foreground order-last flex w-full justify-center xl:order-none xl:w-auto">
-            <ClinicDate />
-          </div>
-          <div className="lineup ml-auto">
-            <span className="tag hidden size-10 justify-center text-sm sm:flex">
-              {user.name
-                .split(" ")
-                .map((n) => n[0])
-                .slice(-2)
-                .join("")}
-            </span>
-            <div className="mr-1 hidden text-xs sm:mr-4 sm:block sm:text-sm">
-              <strong className="font-semibold">{user.name}</strong>
-              <div className="hint text-xs">{ROLE_LABEL[user.role]}</div>
-            </div>
-            <button
-              className="action"
-              disabled={busy}
-              aria-label="Log out"
-              onClick={logout}
-            >
-              <LogOut size={16} />
-              <span className="hidden sm:inline">{busy ? "Signing out…" : "Log out"}</span>
-            </button>
-          </div>
-        </>
-      }
+      user={user}
+      onLogout={logout}
+      loggingOut={busy}
+      headerMeta={<ClinicDate />}
     >
       {offline && (
         <div
