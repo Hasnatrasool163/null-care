@@ -1,0 +1,265 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Change the brand in ONE place: edit --primary below.
+   Clean neutral surfaces + ONE accent (deep teal). Semantic colours are for status only. */
+:root {
+  --background: #f6f7f9;
+  --foreground: #14171c;
+  --card: #ffffff;
+  --card-foreground: #14171c;
+  --primary: #0f6b6e;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f3;
+  --secondary-foreground: #14171c;
+  --muted: #f0f2f5;
+  --muted-foreground: #4b5361;
+  --accent: #e8f2f1;
+  --accent-foreground: #0b4f51;
+  --destructive: #c0352b;
+  --success: #17744a;
+  --warning: #9a6400;
+  --border: #dfe3e9;
+  --input: #c9d0da;
+  --ring: #0f6b6e;
+  --radius: 0.5rem;
+  --sidebar: #ffffff;
+  --shadow-color: 220 20% 20%;
+}
+
+.dark {
+  --background: #0d0f13;
+  --foreground: #e6e8eb;
+  --card: #15181d;
+  --card-foreground: #e6e8eb;
+  --primary: #3fb7ae;
+  --primary-foreground: #06201e;
+  --secondary: #1c2027;
+  --secondary-foreground: #e6e8eb;
+  --muted: #1c2027;
+  --muted-foreground: #9aa3af;
+  --accent: #12302f;
+  --accent-foreground: #a6e3dc;
+  --destructive: #f2776c;
+  --success: #5cc98d;
+  --warning: #e0a93b;
+  --border: #252a33;
+  --input: #303642;
+  --ring: #3fb7ae;
+  --sidebar: #111419;
+  --shadow-color: 220 40% 2%;
+}
+.high-contrast {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --primary: #003d4d;
+  --primary-foreground: #ffffff;
+  --secondary: #e5e5e5;
+  --secondary-foreground: #000000;
+  --muted: #f2f2f2;
+  --muted-foreground: #1f1f1f;
+  --accent: #d9f0f5;
+  --accent-foreground: #002b36;
+  --destructive: #990000;
+  --success: #005c29;
+  --warning: #663d00;
+  --border: #000000;
+  --input: #000000;
+  --ring: #003d4d;
+  --sidebar: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+/* Tailwind v4 defaults `border` to currentColor (near-black). Use the hairline token instead. */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: var(--color-border);
+  }
+}
+
+/* Thin, theme-aware scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 22%, transparent) transparent;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--foreground) 32%, transparent);
+  background-clip: padding-box;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* ---------- Elevation (one scale, used by Card / Button / menus) ---------- */
+:root {
+  --elev-1: 0 1px 2px hsl(var(--shadow-color) / 0.05);
+  --elev-2: 0 1px 2px hsl(var(--shadow-color) / 0.04),
+    0 4px 12px -2px hsl(var(--shadow-color) / 0.08);
+  --elev-3: 0 16px 40px -12px hsl(var(--shadow-color) / 0.25),
+    0 2px 6px hsl(var(--shadow-color) / 0.06);
+}
+.shadow-elev-1 { box-shadow: var(--elev-1); }
+.shadow-elev-2 { box-shadow: var(--elev-2); }
+.shadow-elev-3 { box-shadow: var(--elev-3); }
+
+::selection { background: color-mix(in srgb, var(--primary) 25%, transparent); }
+
+/* ---------- Motion ---------- */
+@keyframes caret-blink { 0%, 45% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.animate-caret { animation: caret-blink 1s step-end infinite; }
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-page-in { animation: page-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+/* Staggered entrance for grids/lists: add .stagger to the parent. */
+.stagger > * { animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+@keyframes cell-pulse {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.55; }
+}
+.animate-cell { animation: cell-pulse 4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+
+/* Exam workspace text size: one variable drives question, options and answer box. */
+[data-qsize="sm"] { --q-size: 0.9375rem; }
+[data-qsize="md"] { --q-size: 1.0625rem; }
+[data-qsize="lg"] { --q-size: 1.25rem; }
+.q-text { font-size: var(--q-size, 1rem); line-height: 1.65; }
+
+/* ---------- Choice controls (checkbox / radio) ----------
+   Compact 18px box, 5px corners, check mark springs in. Add class="choice" to a native input. */
+.choice {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1.5px solid color-mix(in srgb, var(--foreground) 28%, transparent);
+  border-radius: 5px;
+  background: var(--card);
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms, box-shadow 150ms, transform 120ms;
+}
+.choice[type="radio"] { border-radius: 999px; }
+.choice::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--primary-foreground);
+  transform: scale(0) rotate(-12deg);
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.choice[type="radio"]::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  -webkit-mask: none;
+  mask: none;
+}
+.choice:hover { border-color: var(--primary); }
+.choice:active { transform: scale(0.9); }
+.choice:checked { background: var(--primary); border-color: var(--primary); }
+.choice:checked::before { transform: scale(1) rotate(0deg); }
+.choice:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+.choice:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* ---------- Ruled exam paper (scrolling layout) ---------- */
+/* Hide browser-native password reveal/clear buttons (Edge) so our custom toggle isn't duplicated. */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
+/* Native date/time pickers: let the browser draw the popup and icon in the active theme,
+   tint the selection with the brand colour and make the trigger icon a clear hit target. */
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] { accent-color: var(--primary); font-variant-numeric: tabular-nums; }
+input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 3px;
+  opacity: 0.65;
+  transition: opacity 150ms, background-color 150ms;
+}
+input::-webkit-calendar-picker-indicator:hover { opacity: 1; background-color: var(--muted); }
+input::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+input::-webkit-datetime-edit-text { color: var(--muted-foreground); }
