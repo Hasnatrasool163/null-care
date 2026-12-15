@@ -8,14 +8,31 @@ import {
   CalendarClock,
   X,
 } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { Offers } from "./waitlist";
 import { toast } from "sonner";
 import { downloadCalendar } from "@/lib/clinic-api";
-import { DoctorsSkeleton, longDate, Retry, useClinic, useVisits, VisitsSkeleton } from "./clinic";
+import {
+  DoctorsSkeleton,
+  longDate,
+  Retry,
+  useClinic,
+  useVisits,
+  VisitsSkeleton,
+} from "./clinic";
 import type { Picker } from "./visit-picker";
 import type { Appointment } from "@/shared/schemas/clinic";
 
+const subscribe = () => () => {};
+
 export function Visits({ ask }: { ask: (action: Picker) => void }) {
+  // The shell can finish fetching clinic data before this streamed section hydrates.
+  // Keep the server's doctor skeleton for the initial hydration render.
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const clinic = useClinic(),
     visits = useVisits();
   const all = visits.data ?? [];
@@ -160,7 +177,7 @@ export function Visits({ ask }: { ask: (action: Picker) => void }) {
           <Stethoscope className="text-primary" size={20} />
           Our doctors
         </h2>
-        {clinic.isPending ? (
+        {!hydrated || clinic.isPending ? (
           <DoctorsSkeleton />
         ) : clinic.isError ? (
           <Retry what="doctors" retry={() => clinic.refetch()} />
